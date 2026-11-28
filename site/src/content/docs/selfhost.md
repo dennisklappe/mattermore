@@ -22,7 +22,7 @@ limit in place.
 
 - A Linux host with Docker and the Compose plugin
 - A domain pointing at it, if you want TLS
-- UDP port 8443 open, plus TCP 8443 as a fallback, or calls will connect and then drop
+- Ports open: UDP 7882 and TCP 7881 (call media), and a TLS address for LiveKit signalling (see LiveKit below)
 
 ## 1. Create the stack
 
@@ -61,14 +61,34 @@ services:
       MM_CALLS_GROUP_CALLS_ALLOWED: "true"
     ports:
       - "8065:8065"
-      - "8443:8443/udp"
-      - "8443:8443/tcp"
     volumes:
       - mm-config:/mattermost/config
       - mm-data:/mattermost/data
       - mm-logs:/mattermost/logs
       - mm-plugins:/mattermost/plugins
       - mm-client-plugins:/mattermost/client/plugins
+
+  # Calls 2 media server. Without it the plugin loads but calls cannot start.
+  livekit:
+    image: livekit/livekit-server:v1.13.10
+    restart: unless-stopped
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: true
+        keys:
+          mattermore: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env, 32+ characters}
+        webhook:
+          api_key: mattermore
+          urls:
+            - http://mattermost:8065/plugins/com.mattermost.calls/livekit-webhook
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
 
 volumes:
   postgres:
@@ -84,6 +104,7 @@ Then a `.env` beside it:
 ```
 POSTGRES_PASSWORD=use-a-long-random-string-here
 SITE_URL=https://chat.example.com
+LIVEKIT_API_SECRET=another-long-random-string-of-32-or-more-characters
 ```
 
 `SITE_URL` must match the address people actually type. Calls will not connect
@@ -97,6 +118,23 @@ docker compose up -d
 
 Open `SITE_URL` and create the first account. That account becomes the system
 administrator.
+
+## LiveKit
+
+Calls 2 (the version Mattermore ships since 1002.0.16) does not carry its own
+media server any more: it needs LiveKit, which the stack above starts. Tell the
+plugin about it once, in **System Console › Plugins › Calls**:
+
+- **LiveKit URL**: the address browsers use, `wss://livekit.example.com`.
+  Browsers refuse plain `ws://` from an https page, so put a TLS proxy in front
+  of port 7880 for this name, with WebSocket upgrades allowed.
+- **LiveKit private URL**: `ws://livekit:7880`, how the server reaches it.
+- **API key**: `mattermore`
+- **API secret**: the `LIVEKIT_API_SECRET` from your `.env`
+
+Until you do, the plugin loads but no call can start. That is by design, and CI
+proves both halves: it starts the image with no LiveKit and checks that, then
+adds one and checks a three person call connects.
 
 ## 3. Nothing to install
 
@@ -125,19 +163,19 @@ chat.example.com {
 }
 ```
 
-Leave port 8443 alone. Calls media does not go through the reverse proxy, it
-talks to the server directly on 8443, so that port must reach the host without
-translation.
+Calls media does not go through the reverse proxy: it flows between the
+browser and LiveKit on UDP 7882 (TCP 7881 as a fallback), so those ports must
+reach the host without translation.
 
 ## Firewall
 
 ```
 sudo ufw allow 443/tcp
-sudo ufw allow 8443/udp
-sudo ufw allow 8443/tcp
+sudo ufw allow 7882/udp
+sudo ufw allow 7881/tcp
 ```
 
-If calls join and then drop after a few seconds, it is almost always 8443.
+If calls join and then drop after a few seconds, it is almost always 7882/7881.
 
 ## Backups
 
@@ -170,5 +208,9 @@ the server. Check inside the container, not from your own shell:
 docker compose exec mattermost env | grep MM_CALLS
 ```
 
-**Calls connect then drop.** Port 8443, or a `SITE_URL` that does not match the
+**The call button does nothing, or no call starts.** The LiveKit URL, key or
+secret is missing in System Console › Plugins › Calls, or the wss address is
+unreachable. See the LiveKit section.
+
+**Calls connect then drop.** Ports 7882/7881, or a `SITE_URL` that does not match the
 address people use.

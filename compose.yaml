@@ -3,8 +3,10 @@
 #   cp .env.example .env   # set the two passwords
 #   docker compose up -d
 #
-# Calls, group video, recording and transcription all work after this with no
-# System Console visit. Recording spawns a container per job, which is why the
+# Calls 2 needs a LiveKit server, which this file starts. After the first boot,
+# enter the LiveKit URL, key and secret once in System Console, Plugins, Calls
+# (the exact values are in docs/selfhost, section "LiveKit"). Recording and
+# transcription need no console visit. Recording spawns a container per job, which is why the
 # job service gets the Docker socket. If you would rather not grant that, drop
 # the calls-offloader service: everything else keeps working and the record
 # button simply does not appear.
@@ -53,6 +55,30 @@ services:
     ports:
       - "8065:8065"
       - "8443:8443/udp"
+
+  # The media server Calls 2 needs. Without it the plugin loads but calls cannot
+  # start. Its signalling port must be reachable by browsers, normally behind a
+  # TLS proxy as wss://, see docs/selfhost.
+  livekit:
+    image: docker.io/livekit/livekit-server:v1.13.10
+    restart: unless-stopped
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: true
+        keys:
+          mattermore: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env, 32+ characters}
+        webhook:
+          api_key: mattermore
+          urls:
+            - http://mattermore:8065/plugins/com.mattermost.calls/livekit-webhook
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
 
   # Runs the recorder and transcriber as short-lived containers. Both of those
   # are Apache 2.0 and this service is AGPL, so nothing here is paywalled.
