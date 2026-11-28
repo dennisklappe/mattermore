@@ -105,8 +105,8 @@ server CPU, in server uplink and in each client's downlink. Plan **mattermost
 video conferencing self hosted** capacity around your real meeting sizes, not
 around the maximum.
 
-Network requirements are the same as for audio: UDP 8443 reachable from clients,
-TCP 8443 as a fallback, and media that does not traverse your reverse proxy. If
+Network requirements are the same as for audio: UDP 7882 reachable from clients,
+TCP 7881 as a fallback (both on LiveKit), and media that does not traverse your reverse proxy. If
 video fails while audio works, start with the firewall, then
 [troubleshooting](/troubleshooting).
 

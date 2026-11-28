@@ -59,13 +59,13 @@ Media does not traverse a reverse proxy. Nginx, Traefik, Caddy and Cloudflare
 handle the web interface, but the audio stream needs a direct path to the
 server.
 
-- UDP 8443 must be reachable from clients.
-- TCP 8443 should be open as a fallback for restrictive networks.
+- UDP 7882 must be reachable from clients (LiveKit media).
+- TCP 7881 should be open as a fallback for restrictive networks.
 - Open both on the host firewall and on any cloud security group in front of it.
 
 ```bash
-sudo ufw allow 8443/udp
-sudo ufw allow 8443/tcp
+sudo ufw allow 7882/udp
+sudo ufw allow 7881/tcp
 ```
 
 If you run the Docker stack, publish both, as shown in the

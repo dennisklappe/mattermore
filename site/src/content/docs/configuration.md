@@ -42,8 +42,6 @@ services:
       MM_CALLS_GROUP_CALLS_ALLOWED: "true"
     ports:
       - "8065:8065"
-      - "8443:8443/udp"
-      - "8443:8443/tcp"
 ```
 
 ```bash
@@ -262,16 +260,16 @@ hostname needs no entry at all.
 Calls media does not travel over HTTP and does not pass through your reverse
 proxy. It needs a direct path to the server:
 
-- **UDP 8443**, the primary media port.
-- **TCP 8443**, the fallback for clients on networks that block UDP.
+- **UDP 7882**, the primary media port, on your LiveKit server.
+- **TCP 7881**, the fallback for clients on networks that block UDP.
 - **TCP 443 or 8065**, whatever already serves the web interface.
 
 ```bash
-ufw allow 8443/udp
-ufw allow 8443/tcp
+ufw allow 7882/udp
+ufw allow 7881/tcp
 ```
 
-Leave port 8443 out of your proxy configuration entirely. Proxying it, or
+Calls 2 also needs the LiveKit URL, key and secret set in System Console, Plugins, Calls (see [self-host](/selfhost)). Leave ports 7881 and 7882 out of your proxy configuration entirely. Proxying it, or
 NAT-translating it to a different port, is the usual reason calls connect and
 then drop after a few seconds.
 
