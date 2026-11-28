@@ -47,9 +47,11 @@ docker run -d --name mattermost \
   -e MM_SQLSETTINGS_DRIVERNAME=postgres \
   -e MM_SQLSETTINGS_DATASOURCE="postgres://..." \
   -e MM_SERVICESETTINGS_SITEURL="https://chat.example.com" \
-  -p 8065:8065 -p 8443:8443/udp -p 8443:8443/tcp \
+  -p 8065:8065 \
   ghcr.io/dennisklappe/mattermore:latest
 ```
+
+Calls needs a LiveKit server next to it, see [self-host](https://mattermore.dev/selfhost). The compose file there includes one.
 
 Already running Mattermost and would rather not replace it? Set
 `MM_CALLS_GROUP_CALLS_ALLOWED=true` and upload the calls plugin from

@@ -46,7 +46,16 @@ Go toolchain.
 
 A scheduled workflow opens an issue when any upstream publishes a stable
 release, and says whether the patches still apply. To ship it, bump the tag in
-`upstream.env`, confirm the build, and push a tag.
+`upstream.env`, open a PR and merge it only when every check is green, then
+push a tag.
+
+The `e2e` check is what proves a bump works: it builds the image, runs it with
+Postgres, checks the calls plugin is ours, checks that a fresh image has no
+LiveKit (Calls 2 needs one) and then, with a LiveKit server, puts three people
+in one call in a headless browser. A major Calls bump can bring new
+infrastructure, so also read the upstream release notes and update
+`compose.yaml` and the self-host docs to match. Calls 2.0 (PR #75) shipped
+without this and the stack had no LiveKit.
 
 ## Testing a release
 
