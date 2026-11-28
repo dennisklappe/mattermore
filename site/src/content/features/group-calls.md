@@ -76,8 +76,8 @@ afterwards are on [configuration](/configuration).
 Most failed mattermost self hosted group call setups are network problems,
 not plugin problems.
 
-Calls media needs UDP port 8443 reachable from clients to the server, with TCP
-8443 as a fallback when UDP is blocked. Media does not travel through your
+Calls media goes to your LiveKit server: UDP port 7882 must be reachable from clients, with TCP
+7881 as a fallback when UDP is blocked. Media does not travel through your
 reverse proxy: nginx, Traefik or a load balancer terminating HTTPS on 443
 handles the web application and the signalling, and has nothing to do with the
 audio path.
@@ -146,6 +146,6 @@ versions itself `1000.<upstream>` to stay above it. See [docs](/docs).
 
 ### Do I need to open any firewall ports?
 
-Yes. UDP 8443 must be reachable from clients, with TCP 8443 as a fallback. Media
+Yes. UDP 7882 must be reachable from clients to LiveKit, with TCP 7881 as a fallback. Media
 does not pass through your reverse proxy, so an HTTPS proxy on 443 is not
 enough.

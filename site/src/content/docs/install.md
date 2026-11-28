@@ -103,5 +103,5 @@ installed.
 
 The common failures and their causes are in
 [troubleshooting](/troubleshooting). The two that account for most reports:
-the environment variable never reached the server process, and UDP port 8443 is
-not open.
+the environment variable never reached the server process, and UDP port 7882 (LiveKit media) is
+not open, or LiveKit is not set up. Calls 2 needs a LiveKit server, see [self-host](/selfhost).
