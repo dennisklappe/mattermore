@@ -80,7 +80,7 @@ TOKEN="$(curl -si -X POST "$API/users/login" -d "{\"login_id\":\"e2eadmin\",\"pa
     | tr -d '\r' | awk -F': ' 'tolower($1)=="token"{print $2}')"
 [ -n "$TOKEN" ] || { echo "FAIL: admin login" >&2; exit 1; }
 AUTH="Authorization: Bearer $TOKEN"
-CALLS="$API/plugins/com.mattermost.calls"
+CALLS="http://localhost:8065/plugins/com.mattermost.calls"
 
 # The plugin takes a moment after enabling before its routes answer.
 for _ in $(seq 1 20); do
@@ -92,9 +92,22 @@ if curl -sf -H "$AUTH" "$CALLS/config" | grep -Eq '"LiveKitURL": ?"[^"]'; then
 fi
 echo "ok: no LiveKit configured on a fresh image (as documented)"
 
+echo "==> installing the headless browser"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+WORK="$(mktemp -d)"
+( cd "$WORK" && npm init -y >/dev/null && npm install --silent playwright >/dev/null \
+    && npx playwright install --with-deps chromium >/dev/null )
+cp "$HERE/e2e-call.mjs" "$WORK/"
+
+echo "==> without LiveKit a call must not start"
+if ! ( cd "$WORK" && MM_EXPECT=refuse MM_URL=http://localhost:8065 MM_PASSWORD="$PW" node e2e-call.mjs ); then
+    echo "FAIL: a call could be started without LiveKit" >&2; exit 1
+fi
+echo "ok: no call without LiveKit"
+
 echo "==> starting LiveKit and pointing the plugin at it"
 LK_KEY=e2ekey
-LK_SECRET="$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | head -c 40)"
+LK_SECRET="$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"   # the plugin wants 32+ characters
 LK_YAML="$(mktemp)"
 cat > "$LK_YAML" <<YAML
 port: 7880
@@ -125,7 +138,8 @@ p["livekitapikey"] = sys.argv[2]
 p["livekitapisecret"] = sys.argv[3]
 json.dump(c, sys.stdout)
 ' "$RUN-lk" "$LK_KEY" "$LK_SECRET" > "$LK_YAML.cfg"
-curl -sf -X PUT -H "$AUTH" "$API/config" -d @"$LK_YAML.cfg" >/dev/null || { echo "FAIL: could not save plugin config" >&2; exit 1; }
+put="$(curl -s -w '\n%{http_code}' -X PUT -H "$AUTH" "$API/config" -d @"$LK_YAML.cfg")"
+[ "${put##*$'\n'}" = 200 ] || { echo "FAIL: could not save plugin config: $put" >&2; exit 1; }
 
 echo "==> the plugin must now report LiveKit as configured"
 ok=""
@@ -136,12 +150,7 @@ done
 [ -n "$ok" ] || { echo "FAIL: plugin config does not show the LiveKit URL" >&2; curl -s -H "$AUTH" "$CALLS/config" >&2; exit 1; }
 
 echo "==> three people join one call in a real browser"
-HERE="$(cd "$(dirname "$0")" && pwd)"
-WORK="$(mktemp -d)"
-( cd "$WORK" && npm init -y >/dev/null && npm install --silent playwright >/dev/null \
-    && npx playwright install --with-deps chromium >/dev/null )
-cp "$HERE/e2e-call.mjs" "$WORK/"
-if ! ( cd "$WORK" && MM_URL=http://localhost:8065 MM_PASSWORD="$PW" node e2e-call.mjs ); then
+if ! ( cd "$WORK" && MM_EXPECT=connect MM_URL=http://localhost:8065 MM_PASSWORD="$PW" node e2e-call.mjs ); then
     echo "--- LiveKit log" >&2; docker logs --tail 30 "$RUN-lk" >&2 || true
     echo "--- server log, calls lines" >&2; docker logs "$RUN-mm" 2>&1 | grep -i "calls" | tail -30 >&2
     echo "FAIL: three people could not hold a call" >&2; exit 1
