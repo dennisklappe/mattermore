@@ -95,13 +95,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        series: [v2, v1]
+        include:
+          # Each Calls line carries its own Go requirement: 1.12.7 declares
+          # go 1.26.10 and does not compile on 1.27, while 2.0.16 needs 1.27.
+          - series: v2
+            go: '1.27'
+          - series: v1
+            go: '1.26.10'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - uses: actions/setup-go@v5
-        with: { go-version: '1.27' }
+        with: { go-version: '${{ matrix.go }}' }
       - run: ./scripts/build-calls.sh "dist/${{ matrix.series }}" "${{ matrix.series }}"
 
   server:
