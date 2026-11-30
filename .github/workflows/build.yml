@@ -45,12 +45,28 @@ jobs:
           exit "$fail"
 
   patches:
-    name: patches apply
+    name: patches apply (${{ matrix.series }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - series: v2
+            tag_var: CALLS_TAG
+            patch_dir: patches/calls
+          - series: v1
+            tag_var: CALLS_TAG_V1
+            patch_dir: patches/calls-v1
     steps:
       - uses: actions/checkout@v4
       - id: upstream
         run: grep -E '^[A-Z_]+=' upstream.env >> "$GITHUB_OUTPUT"
+
+      - name: Resolve this series' pinned tag
+        id: pin
+        env:
+          TAG_VAR: ${{ matrix.tag_var }}
+        run: echo "tag=$(grep -E "^${TAG_VAR}=" upstream.env | cut -d= -f2)" >> "$GITHUB_OUTPUT"
 
       - name: Server patches apply to the pinned tag
         run: |
@@ -61,25 +77,32 @@ jobs:
             echo "applied $(basename "$p")"
           done
 
-      - name: Calls patches apply to the pinned tag
+      - name: Calls patches apply to the pinned tag (${{ matrix.series }})
+        env:
+          TAG: ${{ steps.pin.outputs.tag }}
+          PATCH_DIR: ${{ matrix.patch_dir }}
         run: |
-          git clone --quiet --depth 1 --branch "${{ steps.upstream.outputs.CALLS_TAG }}" \
+          git clone --quiet --depth 1 --branch "$TAG" \
             https://github.com/mattermost/mattermost-plugin-calls.git /tmp/calls
-          for p in patches/calls/*.patch; do
+          for p in "$PATCH_DIR"/*.patch; do
             git -C /tmp/calls apply "$PWD/$p" || { echo "::error::$p does not apply"; exit 1; }
             echo "applied $(basename "$p")"
           done
 
   plugin:
-    name: calls plugin compiles
+    name: calls plugin compiles (${{ matrix.series }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        series: [v2, v1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - uses: actions/setup-go@v5
         with: { go-version: '1.27' }
-      - run: ./scripts/build-calls.sh dist
+      - run: ./scripts/build-calls.sh "dist/${{ matrix.series }}" "${{ matrix.series }}"
 
   server:
     name: server compiles

@@ -2,7 +2,10 @@
 #
 # Builds the Mattermore calls plugin bundle.
 #
-# Usage: ./scripts/build-calls.sh [output-dir]
+# Usage: ./scripts/build-calls.sh [output-dir] [v2|v1]
+#
+# v2 is the default. v1 builds the Calls 1 line from patches/calls-v1/, for
+# instances that do not want to run a LiveKit server.
 # Requires: git, go, node, npm, make.
 
 set -euo pipefail
@@ -14,12 +17,24 @@ WORK="$ROOT/build/calls"
 # shellcheck source=../upstream.env
 source "$ROOT/upstream.env"
 
-echo "==> upstream $CALLS_TAG, mattermore $CALLS_VERSION"
+SERIES="${2:-v2}"
+case "$SERIES" in
+    v2) PATCH_DIR="$ROOT/patches/calls" ;;
+    v1)
+        CALLS_TAG="$CALLS_TAG_V1"
+        CALLS_VERSION="$CALLS_VERSION_V1"
+        PATCH_DIR="$ROOT/patches/calls-v1"
+        ;;
+    *) echo "unknown series '$SERIES', expected v2 or v1" >&2; exit 1 ;;
+esac
+[ -d "$PATCH_DIR" ] || { echo "no patch directory at $PATCH_DIR" >&2; exit 1; }
+
+echo "==> upstream $CALLS_TAG, mattermore $CALLS_VERSION ($SERIES)"
 rm -rf "$WORK"; mkdir -p "$(dirname "$WORK")" "$OUT"
 git clone --quiet --depth 1 --branch "$CALLS_TAG" \
     https://github.com/mattermost/mattermost-plugin-calls.git "$WORK"
 
-for patch in "$ROOT"/patches/calls/*.patch; do
+for patch in "$PATCH_DIR"/*.patch; do
     echo "    $(basename "$patch")"
     git -C "$WORK" apply "$patch"
 done

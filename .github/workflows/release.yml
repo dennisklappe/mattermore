@@ -21,7 +21,10 @@ jobs:
         with: { node-version: '24' }
       - uses: actions/setup-go@v5
         with: { go-version: '1.27' }
-      - run: ./scripts/build-calls.sh dist
+      - run: ./scripts/build-calls.sh dist v2
+      # The v1 line is built and published alongside 2.x so instances that do
+      # not want a LiveKit server have a supported bundle. See upstream.env.
+      - run: ./scripts/build-calls.sh dist v1
       - uses: actions/upload-artifact@v4
         with:
           name: calls-plugin
@@ -32,7 +35,16 @@ jobs:
           files: dist/*
           generate_release_notes: true
           body: |
-            Built from upstream calls `${{ steps.pin.outputs.CALLS_TAG }}`.
+            Two bundles are published, one per Calls line. Install one, not both.
+
+            | Bundle | Upstream | Needs LiveKit |
+            | --- | --- | --- |
+            | `mattermore-calls-${{ steps.pin.outputs.CALLS_VERSION }}.tar.gz` | Calls `${{ steps.pin.outputs.CALLS_TAG }}` | Yes |
+            | `mattermore-calls-${{ steps.pin.outputs.CALLS_VERSION_V1 }}.tar.gz` | Calls `${{ steps.pin.outputs.CALLS_TAG_V1 }}` | No |
+
+            Calls 2 needs a LiveKit server, its own TLS name and open media ports,
+            which the compose stack in this repository provides. Calls 1 needs none
+            of that and suits small instances. Upstream still ships Calls 1 fixes.
 
             Set `MM_CALLS_GROUP_CALLS_ALLOWED=true` on the server, then upload the
             bundle in System Console > Plugins > Plugin Management.
@@ -42,6 +54,7 @@ jobs:
 
             ```
             sha256sum -c mattermore-calls-${{ steps.pin.outputs.CALLS_VERSION }}.tar.gz.sha256
+            sha256sum -c mattermore-calls-${{ steps.pin.outputs.CALLS_VERSION_V1 }}.tar.gz.sha256
             ```
 
   image:

@@ -64,12 +64,24 @@ Every other setting is covered in [configuration](/configuration).
 
 ## 2. Install the bundle
 
-Download the latest `mattermore-*.tar.gz` from
+Two bundles are published, one per Calls line. Install one, not both.
+
+| Bundle | Calls line | Needs a LiveKit server |
+| --- | --- | --- |
+| `mattermore-calls-1002.0.16.tar.gz` | 2.x | Yes, see [self-host](/selfhost) |
+| `mattermore-calls-1000.12.7.tar.gz` | 1.x | No |
+
+Calls 2 does the media work in LiveKit, a separate service with its own TLS name
+and open media ports. Calls 1 carries its own media stack, needs no extra
+service, and is what this page describes. Both use the same plugin id, so a
+server runs one or the other.
+
+Download the bundle you want from
 [Releases](https://github.com/dennisklappe/mattermore/releases) and check it
 against the published checksum:
 
 ```bash
-sha256sum -c mattermore-1000.12.3.tar.gz.sha256
+sha256sum -c mattermore-calls-1000.12.7.tar.gz.sha256
 ```
 
 Then in Mattermost:
