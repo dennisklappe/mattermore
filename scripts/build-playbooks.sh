@@ -34,13 +34,19 @@ if (cd "$WORK" && go list -deps ./server/) | grep -q 'mattermost-plugin-playbook
     exit 1
 fi
 
-# The plugin pins its Node version in .nvmrc. A newer npm rejects the plugin's
-# lockfile, so a mismatch fails here, loudly, and not partway through npm ci.
+# The plugin pins its Node version in .nvmrc, and a newer npm rejects the
+# plugin's lockfile, so the version is enforced rather than assumed. The Calls 2
+# webapp in the same image needs Node 24.18 or newer, so the image build sets
+# MM_PLAYBOOKS_NODE_BIN to a Node that matches .nvmrc and only this build uses it.
+if [ -n "${MM_PLAYBOOKS_NODE_BIN:-}" ]; then
+    export PATH="$MM_PLAYBOOKS_NODE_BIN:$PATH"
+fi
+
 want="$(tr -d '[:space:]v' < "$WORK/.nvmrc")"
 have="$(node -v | tr -d 'v')"
 case "$have" in
     "$want"|"$want".*) ;;
-    *) echo "the plugin wants Node $want (.nvmrc) but this is Node $have" >&2; exit 1 ;;
+    *) echo "the plugin wants Node $want (.nvmrc) but this is Node $have. Set MM_PLAYBOOKS_NODE_BIN to a matching Node." >&2; exit 1 ;;
 esac
 
 # The webapp is installed up front for the same reason the calls build does it.

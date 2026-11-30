@@ -150,9 +150,14 @@ jobs:
       - uses: actions/checkout@v4
       # Pinned to the plugin's .nvmrc for the same reason as the agents job.
       - uses: actions/setup-node@v4
-        with: { node-version: '24.11' }
+        with: { node-version: '24' }
       - uses: actions/setup-go@v5
         with: { go-version: '1.26' }
+      - name: Install the Node the plugins pin
+        run: |
+          curl -fsSL https://nodejs.org/dist/v24.11.1/node-v24.11.1-linux-x64.tar.xz | sudo tar -xJ -C /opt
+          echo "MM_AGENTS_NODE_BIN=/opt/node-v24.11.1-linux-x64/bin" >> "$GITHUB_ENV"
+          echo "MM_PLAYBOOKS_NODE_BIN=/opt/node-v24.11.1-linux-x64/bin" >> "$GITHUB_ENV"
       - run: ./scripts/build-playbooks.sh dist
 
   server:
@@ -186,6 +191,8 @@ jobs:
       - name: Build the image
         env:
           CONTAINER_ENGINE: docker
+          MM_AGENTS_NODE_BIN: /opt/node-v24.11.1-linux-x64/bin
+          MM_PLAYBOOKS_NODE_BIN: /opt/node-v24.11.1-linux-x64/bin
         run: ./scripts/build-image.sh mattermore:ci
       - name: Run it, create more than 250 users, check calls need LiveKit and a 3 person call connects
         run: ./scripts/e2e.sh mattermore:ci
