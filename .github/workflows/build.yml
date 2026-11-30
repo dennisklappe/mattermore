@@ -95,12 +95,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # The plugin pins its Node version in .nvmrc, and a newer npm rejects its
-      # lockfile, so this matches the pin and does not float.
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - uses: actions/setup-go@v5
         with: { go-version: '1.26' }
+      - name: Install the Node the agents plugin pins
+        run: |
+          curl -fsSL https://nodejs.org/dist/v24.11.1/node-v24.11.1-linux-x64.tar.xz | sudo tar -xJ -C /opt
+          echo "MM_AGENTS_NODE_BIN=/opt/node-v24.11.1-linux-x64/bin" >> "$GITHUB_ENV"
       - run: ./scripts/build-agents.sh dist
 
   server:
@@ -127,6 +129,10 @@ jobs:
         with: { node-version: '24' }
       - uses: actions/setup-go@v5
         with: { go-version: '1.27' }
+      - name: Install the Node the agents plugin pins
+        run: |
+          curl -fsSL https://nodejs.org/dist/v24.11.1/node-v24.11.1-linux-x64.tar.xz | sudo tar -xJ -C /opt
+          echo "MM_AGENTS_NODE_BIN=/opt/node-v24.11.1-linux-x64/bin" >> "$GITHUB_ENV"
       - name: Build the image
         env:
           CONTAINER_ENGINE: docker

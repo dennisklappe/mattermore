@@ -34,17 +34,19 @@ if (cd "$WORK" && go list -deps ./server/) | grep -q 'mattermost-plugin-agents/v
     exit 1
 fi
 
-# The plugin pins its Node version in .nvmrc, and a newer npm can reject the
-# plugin's lockfile. The Calls 2 webapp in the same image needs Node 24.18 or
-# newer, so the image build cannot satisfy both exactly. Enforce the same major
-# and warn on the rest: a breaking npm difference shows up as npm ci failing
-# here, which is still before anything is shipped.
+# The plugin pins its Node version in .nvmrc, and a newer npm rejects the
+# plugin's lockfile, so the version is enforced rather than assumed. The Calls 2
+# webapp in the same image needs Node 24.18 or newer, so the image build sets
+# MM_AGENTS_NODE_BIN to a Node that matches .nvmrc and only this build uses it.
+if [ -n "${MM_AGENTS_NODE_BIN:-}" ]; then
+    export PATH="$MM_AGENTS_NODE_BIN:$PATH"
+fi
+
 want="$(tr -d '[:space:]v' < "$WORK/.nvmrc")"
 have="$(node -v | tr -d 'v')"
 case "$have" in
     "$want"|"$want".*) ;;
-    "${want%%.*}".*) echo "warning: the plugin pins Node $want (.nvmrc) and this is Node $have; same major, continuing" >&2 ;;
-    *) echo "the plugin wants Node $want (.nvmrc) but this is Node $have" >&2; exit 1 ;;
+    *) echo "the plugin wants Node $want (.nvmrc) but this is Node $have. Set MM_AGENTS_NODE_BIN to a matching Node." >&2; exit 1 ;;
 esac
 
 # The webapp is installed up front for the same reason the calls build does it.
