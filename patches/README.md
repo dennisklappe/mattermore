@@ -6,6 +6,7 @@ named in `upstream.env`:
 | Directory | Upstream | Produces |
 | --- | --- | --- |
 | `calls/` | `mattermost/mattermost-plugin-calls` | the Mattermore calls plugin bundle |
+| `calls-v1/` | `mattermost/mattermost-plugin-calls` at `CALLS_TAG_V1` | the Calls 1 bundle, for instances without LiveKit |
 | `server/` | `mattermost/mattermost` | the Mattermore server binary and image |
 | `transcriber/` | `mattermost/calls-transcriber` | the transcriber image |
 
