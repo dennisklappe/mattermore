@@ -89,6 +89,15 @@ jobs:
             echo "applied $(basename "$p")"
           done
 
+      - name: Agents patches apply to the pinned tag
+        run: |
+          git clone --quiet --depth 1 --branch "${{ steps.upstream.outputs.AGENTS_TAG }}" \
+            https://github.com/mattermost/mattermost-plugin-agents.git /tmp/agents
+          for p in patches/agents/*.patch; do
+            git -C /tmp/agents apply "$PWD/$p" || { echo "::error::$p does not apply"; exit 1; }
+            echo "applied $(basename "$p")"
+          done
+
   plugin:
     name: calls plugin compiles (${{ matrix.series }})
     runs-on: ubuntu-latest
@@ -109,6 +118,21 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version: '${{ matrix.go }}' }
       - run: ./scripts/build-calls.sh "dist/${{ matrix.series }}" "${{ matrix.series }}"
+
+  agents:
+    name: agents plugin compiles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.26' }
+      - name: Install the Node the agents plugin pins
+        run: |
+          curl -fsSL https://nodejs.org/dist/v24.11.1/node-v24.11.1-linux-x64.tar.xz | sudo tar -xJ -C /opt
+          echo "MM_AGENTS_NODE_BIN=/opt/node-v24.11.1-linux-x64/bin" >> "$GITHUB_ENV"
+      - run: ./scripts/build-agents.sh dist
 
   server:
     name: server compiles
@@ -134,6 +158,10 @@ jobs:
         with: { node-version: '24' }
       - uses: actions/setup-go@v5
         with: { go-version: '1.27' }
+      - name: Install the Node the agents plugin pins
+        run: |
+          curl -fsSL https://nodejs.org/dist/v24.11.1/node-v24.11.1-linux-x64.tar.xz | sudo tar -xJ -C /opt
+          echo "MM_AGENTS_NODE_BIN=/opt/node-v24.11.1-linux-x64/bin" >> "$GITHUB_ENV"
       - name: Build the image
         env:
           CONTAINER_ENGINE: docker
