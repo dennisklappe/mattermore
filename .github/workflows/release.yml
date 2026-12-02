@@ -24,6 +24,9 @@ jobs:
       - run: ./scripts/build-calls.sh dist v2
       # The v1 line is built and published alongside 2.x so instances that do
       # not want a LiveKit server have a supported bundle. See upstream.env.
+      # Calls 1.12.7 declares go 1.26.10 and does not compile on 1.27 (see build.yml).
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.26.10' }
       - run: ./scripts/build-calls.sh dist v1
       - uses: actions/upload-artifact@v4
         with:
