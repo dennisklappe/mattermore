@@ -84,7 +84,18 @@ jobs:
       - name: Build
         env:
           CONTAINER_ENGINE: docker
+          # Link the package to the repository that is publishing it.
+          SOURCE_URL: https://github.com/${{ github.repository }}
         run: ./scripts/build-image.sh ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+
+      - name: Check the image names this repository as its source
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+          WANT: https://github.com/${{ github.repository }}
+        run: |
+          got="$(docker inspect "$IMAGE" --format '{{ index .Config.Labels "org.opencontainers.image.source" }}')"
+          echo "source label: $got"
+          [ "$got" = "$WANT" ] || { echo "expected $WANT: GHCR would refuse the push" >&2; exit 1; }
 
       - name: Push
         if: startsWith(github.ref, 'refs/tags/')

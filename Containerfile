@@ -53,6 +53,12 @@ RUN python3 /merge.py /in.json /overrides.json /out.json \
 ARG UPSTREAM_VERSION
 FROM docker.io/mattermost/mattermost-team-edition:${UPSTREAM_VERSION}
 
+# The repository this image was built from. GHCR links a package to the
+# repository named in the image's source label, and only that repository's
+# workflows can then push to it, so a fork must not inherit someone else's.
+# Defaults to this project; CI passes the repository it is running in.
+ARG SOURCE_URL=https://github.com/dennisklappe/mattermore
+
 COPY --chown=2000:2000 mattermore-server /mattermost/bin/mattermost
 COPY --from=webapp --chown=2000:2000 /out /mattermost/client
 COPY --from=config --chown=2000:2000 /out.json /mattermost/config/config.json
@@ -85,5 +91,5 @@ ENV MM_CALLS_GROUP_CALLS_ALLOWED=true
 LABEL org.opencontainers.image.title="Mattermore" \
       org.opencontainers.image.description="Mattermost with the paywalled features turned back on" \
       org.opencontainers.image.url="https://mattermore.dev" \
-      org.opencontainers.image.source="https://github.com/dennisklappe/mattermore" \
+      org.opencontainers.image.source="${SOURCE_URL}" \
       org.opencontainers.image.licenses="AGPL-3.0-only"

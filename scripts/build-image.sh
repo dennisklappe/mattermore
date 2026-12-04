@@ -41,5 +41,7 @@ mkdir -p "$STAGE/config" "$STAGE/scripts"
 cp "$ROOT/config/overrides.json" "$STAGE/config/overrides.json"
 cp "$ROOT/scripts/merge-config.py" "$STAGE/scripts/merge-config.py"
 
-"$engine" build --build-arg "UPSTREAM_VERSION=${SERVER_TAG#v}" -t "$TAG" -f "$STAGE/Containerfile" "$STAGE"
+"$engine" build --build-arg "UPSTREAM_VERSION=${SERVER_TAG#v}" \
+    ${SOURCE_URL:+--build-arg "SOURCE_URL=$SOURCE_URL"} \
+    -t "$TAG" -f "$STAGE/Containerfile" "$STAGE"
 echo "==> $TAG"
