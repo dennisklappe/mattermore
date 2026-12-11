@@ -1,8 +1,10 @@
 diff --git a/server/channels/api4/custom_profile_attributes.go b/server/channels/api4/custom_profile_attributes.go
-index 09385bcb..f4688310 100644
+index 1185227a..1288cd3e 100644
 --- a/server/channels/api4/custom_profile_attributes.go
 +++ b/server/channels/api4/custom_profile_attributes.go
-@@ -324,10 +324,2 @@ func deleteCPAField(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -343,14 +343,6 @@ func deleteCPAField(c *Context, w http.ResponseWriter, r *http.Request) {
+ }
+ 
  func getCPAGroup(c *Context, w http.ResponseWriter, r *http.Request) {
 -	// Every other CPA endpoint enforces MinimumEnterpriseLicense via the
 -	// LicenseCheckHook on field/value operations. GetPropertyGroup is not
@@ -13,11 +15,15 @@ index 09385bcb..f4688310 100644
 -	}
 -
  	group, appErr := c.App.GetPropertyGroup(c.AppContext, model.AccessControlPropertyGroupName)
+ 	if appErr != nil {
+ 		c.Err = appErr
 diff --git a/server/channels/api4/custom_profile_attributes_test.go b/server/channels/api4/custom_profile_attributes_test.go
-index 732b29df..defaf123 100644
+index af1c0a39..3ff45fb1 100644
 --- a/server/channels/api4/custom_profile_attributes_test.go
 +++ b/server/channels/api4/custom_profile_attributes_test.go
-@@ -33,12 +33,2 @@ func TestCreateCPAField(t *testing.T) {
+@@ -31,16 +31,6 @@ func TestCreateCPAField(t *testing.T) {
+ 	mainHelper.Parallel(t)
+ 	th := Setup(t)
  
 -	th.TestForSystemAdminAndLocal(t, func(t *testing.T, client *model.Client4) {
 -		field := &model.PropertyField{Name: celSafeName(), Type: model.PropertyFieldTypeText}
@@ -30,7 +36,11 @@ index 732b29df..defaf123 100644
 -	}, "endpoint should not work if no valid license is present")
 -
  	// add a valid license
-@@ -201,13 +191,2 @@ func TestListCPAFields(t *testing.T) {
+ 	th.App.Srv().SetLicense(model.NewTestLicenseSKU(model.LicenseShortSkuEnterprise))
+ 
+@@ -224,17 +214,6 @@ func TestListCPAFields(t *testing.T) {
+ 	require.NoError(t, err)
+ 	require.NotNil(t, createdField)
  
 -	t.Run("endpoint should not work if no valid license is present", func(t *testing.T) {
 -		th.App.Srv().SetLicense(nil)
@@ -44,7 +54,11 @@ index 732b29df..defaf123 100644
 -	})
 -
  	t.Run("any user should be able to list fields", func(t *testing.T) {
-@@ -239,20 +218,2 @@ func TestPatchCPAField(t *testing.T) {
+ 		fields, resp, err := th.Client.ListCPAFields(context.Background())
+ 		CheckOKStatus(t, resp)
+@@ -317,24 +296,6 @@ func TestPatchCPAField(t *testing.T) {
+ 		cfg.FeatureFlags.PropertyFieldRank = true
+ 	})
  
 -	th.TestForSystemAdminAndLocal(t, func(t *testing.T, client *model.Client4) {
 -		// Create a field with a license so we can test the license check on patch.
@@ -65,7 +79,11 @@ index 732b29df..defaf123 100644
 -	}, "endpoint should not work if no valid license is present")
 -
  	// add a valid license
-@@ -589,18 +550,2 @@ func TestDeleteCPAField(t *testing.T) {
+ 	th.App.Srv().SetLicense(model.NewTestLicenseSKU(model.LicenseShortSkuEnterprise))
+ 
+@@ -667,22 +628,6 @@ func TestDeleteCPAField(t *testing.T) {
+ 	mainHelper.Parallel(t)
+ 	th := Setup(t)
  
 -	th.TestForSystemAdminAndLocal(t, func(t *testing.T, client *model.Client4) {
 -		// Create a field with a license so we can test the license check on delete.
@@ -84,7 +102,11 @@ index 732b29df..defaf123 100644
 -	}, "endpoint should not work if no valid license is present")
 -
  	// add a valid license
-@@ -696,13 +641,2 @@ func TestListCPAValues(t *testing.T) {
+ 	th.App.Srv().SetLicense(model.NewTestLicenseSKU(model.LicenseShortSkuEnterprise))
+ 
+@@ -774,17 +719,6 @@ func TestListCPAValues(t *testing.T) {
+ 	CheckOKStatus(t, resp)
+ 	require.NoError(t, err)
  
 -	t.Run("endpoint should not work if no valid license is present", func(t *testing.T) {
 -		th.App.Srv().SetLicense(nil)
@@ -98,7 +120,11 @@ index 732b29df..defaf123 100644
 -	})
 -
  	// login with Client2 from this point on
-@@ -782,14 +716,2 @@ func TestPatchCPAValues(t *testing.T) {
+ 	th.LoginBasic2(t)
+ 
+@@ -860,18 +794,6 @@ func TestPatchCPAValues(t *testing.T) {
+ 	require.NoError(t, err)
+ 	require.NotNil(t, createdField)
  
 -	t.Run("endpoint should not work if no valid license is present", func(t *testing.T) {
 -		th.App.Srv().SetLicense(nil)
@@ -113,7 +139,11 @@ index 732b29df..defaf123 100644
 -	})
 -
  	t.Run("any team member should be able to create their own values", func(t *testing.T) {
-@@ -1239,14 +1161,2 @@ func TestPatchCPAValuesForUser(t *testing.T) {
+ 		webSocketClient := th.CreateConnectedWebSocketClient(t)
+ 
+@@ -1418,18 +1340,6 @@ func TestPatchCPAValuesForUser(t *testing.T) {
+ 	require.NoError(t, err)
+ 	require.NotNil(t, createdField)
  
 -	t.Run("endpoint should not work if no valid license is present", func(t *testing.T) {
 -		th.App.Srv().SetLicense(nil)
@@ -128,7 +158,11 @@ index 732b29df..defaf123 100644
 -	})
 -
  	// add a valid license
-@@ -2663 +2573,50 @@ func TestCPALinkedFieldBlocked(t *testing.T) {
+ 	th.App.Srv().SetLicense(model.NewTestLicenseSKU(model.LicenseShortSkuEnterprise))
+ 
+@@ -3068,3 +2978,52 @@ func TestCPALinkedFieldBlocked(t *testing.T) {
+ 		CheckErrorID(t, err, "api.custom_profile_attributes.linked_field.app_error")
+ 	})
  }
 +
 +func TestCPAWithoutLicense(t *testing.T) {
@@ -179,11 +213,97 @@ index 732b29df..defaf123 100644
 +	require.NoError(t, err)
 +	CheckOKStatus(t, resp)
 +}
+diff --git a/server/channels/api4/properties_global_attributes_test.go b/server/channels/api4/properties_global_attributes_test.go
+index 5d701f1c..445850c4 100644
+--- a/server/channels/api4/properties_global_attributes_test.go
++++ b/server/channels/api4/properties_global_attributes_test.go
+@@ -182,7 +182,7 @@ func TestSearchGlobalAttributeListing(t *testing.T) {
+ 		th.LoginBasic(t)
+ 	})
+ 
+-	t.Run("a licence below Enterprise is refused with the generic endpoints' licence error", func(t *testing.T) {
++	t.Run("a licence below Enterprise is not refused", func(t *testing.T) {
+ 		for name, license := range map[string]*model.License{
+ 			"professional": model.NewTestLicenseSKU(model.LicenseShortSkuProfessional),
+ 			"none":         nil,
+@@ -197,10 +197,8 @@ func TestSearchGlobalAttributeListing(t *testing.T) {
+ 					th.App.Srv().SetLicense(model.NewTestLicenseSKU(model.LicenseShortSkuEnterpriseAdvanced))
+ 				})
+ 
+-				_, resp, err := searchGlobalAttributes(t, th.SystemAdminClient, byToken(model.GlobalAttributeListingSearch{}))
+-				require.Error(t, err)
+-				CheckForbiddenStatus(t, resp)
+-				CheckErrorID(t, err, "app.property.license_error")
++				_, _, err := searchGlobalAttributes(t, th.SystemAdminClient, byToken(model.GlobalAttributeListingSearch{}))
++				require.NoError(t, err)
+ 			})
+ 		}
+ 	})
+diff --git a/server/channels/app/global_attribute_listing.go b/server/channels/app/global_attribute_listing.go
+index 166b7a39..60f21eb3 100644
+--- a/server/channels/app/global_attribute_listing.go
++++ b/server/channels/app/global_attribute_listing.go
+@@ -37,13 +37,9 @@ func (a *App) globalAttributeListingPolicy() properties.GlobalAttributeListingPo
+ }
+ 
+ // SearchGlobalAttributeListing returns the Global Attributes listing. Like
+-// every other access_control read it needs an Enterprise licence, refused with
+-// the same error the property service's licence hook raises.
++// every other access_control read it needs no licence here: custom attributes
++// are unlocked, so only the policy below decides what is listed.
+ func (a *App) SearchGlobalAttributeListing(rctx request.CTX, search model.GlobalAttributeListingSearch) (*model.GlobalAttributeListing, *model.AppError) {
+-	if !model.MinimumEnterpriseLicense(a.License()) {
+-		return nil, mapPropertyServiceError("SearchGlobalAttributeListing", properties.ErrLicenseRequired)
+-	}
+-
+ 	group, err := a.Srv().propertyService.Group(model.AccessControlPropertyGroupName)
+ 	if err != nil {
+ 		return nil, model.NewAppError("SearchGlobalAttributeListing", "app.property_group.get.app_error", nil, "", http.StatusInternalServerError).Wrap(err)
+diff --git a/server/channels/app/global_attribute_listing_test.go b/server/channels/app/global_attribute_listing_test.go
+index ee4b7184..31b018e2 100644
+--- a/server/channels/app/global_attribute_listing_test.go
++++ b/server/channels/app/global_attribute_listing_test.go
+@@ -5,7 +5,6 @@ package app
+ 
+ import (
+ 	"encoding/json"
+-	"net/http"
+ 	"strconv"
+ 	"strings"
+ 	"testing"
+@@ -195,10 +194,10 @@ func TestSearchGlobalAttributeListingGating(t *testing.T) {
+ 		{"enterprise advanced", model.NewTestLicenseSKU(model.LicenseShortSkuEnterpriseAdvanced), true},
+ 	}
+ 
+-	t.Run("a licence below Enterprise is refused as the generic endpoints refuse it", func(t *testing.T) {
++	t.Run("a licence below Enterprise is not refused", func(t *testing.T) {
+ 		th := setupListingHelper(t, true, true, true)
+ 		env := newListingEnv(t, th)
+-		env.template(env.name("any"))
++		template := env.template(env.name("any"))
+ 
+ 		for name, license := range map[string]*model.License{
+ 			"no licence":   nil,
+@@ -207,10 +206,8 @@ func TestSearchGlobalAttributeListingGating(t *testing.T) {
+ 			t.Run(name, func(t *testing.T) {
+ 				setListingLicense(t, th, license)
+ 				listing, appErr := env.search()
+-				require.NotNil(t, appErr)
+-				assert.Nil(t, listing)
+-				assert.Equal(t, http.StatusForbidden, appErr.StatusCode)
+-				assert.Equal(t, "app.property.license_error", appErr.Id)
++				require.Nil(t, appErr)
++				assert.Contains(t, listingRowNames(listing), template.Name)
+ 			})
+ 		}
+ 	})
 diff --git a/server/channels/app/migrations_test.go b/server/channels/app/migrations_test.go
-index 2b6e2854..40e04b46 100644
+index fe08c3de..a6efbd79 100644
 --- a/server/channels/app/migrations_test.go
 +++ b/server/channels/app/migrations_test.go
-@@ -196,7 +196,2 @@ func TestCPADisplayNameBackfill_BackfillsMissing(t *testing.T) {
+@@ -488,11 +488,6 @@ func TestCPADisplayNameBackfill_NoExistingFields(t *testing.T) {
+ 
+ func TestCPADisplayNameBackfill_BackfillsMissing(t *testing.T) {
  	th := Setup(t)
 -	// LicenseCheckHook gates writes to the access_control group on an
 -	// Enterprise license; the seed CreatePropertyField calls below would
@@ -191,7 +311,11 @@ index 2b6e2854..40e04b46 100644
 -	th.App.Srv().SetLicense(model.NewTestLicenseSKU(model.LicenseShortSkuEnterprise))
 -
  	clearCPABackfillMarker(t, th)
-@@ -254,7 +249,2 @@ func TestCPADisplayNameBackfill_Idempotent(t *testing.T) {
+ 
+ 	group, appErr := th.App.GetPropertyGroup(th.Context, model.AccessControlPropertyGroupName)
+@@ -546,11 +541,6 @@ func TestCPADisplayNameBackfill_BackfillsMissing(t *testing.T) {
+ 
+ func TestCPADisplayNameBackfill_Idempotent(t *testing.T) {
  	th := Setup(t)
 -	// LicenseCheckHook gates writes to the access_control group on an
 -	// Enterprise license; the seed CreatePropertyField call below would
@@ -199,15 +323,21 @@ index 2b6e2854..40e04b46 100644
 -	th.App.Srv().SetLicense(model.NewTestLicenseSKU(model.LicenseShortSkuEnterprise))
 -
  	clearCPABackfillMarker(t, th)
+ 
+ 	group, appErr := th.App.GetPropertyGroup(th.Context, model.AccessControlPropertyGroupName)
 diff --git a/server/channels/app/properties/access_control.go b/server/channels/app/properties/access_control.go
-index ecdeeebf..bee63b86 100644
+index a9e86e99..6621bf5a 100644
 --- a/server/channels/app/properties/access_control.go
 +++ b/server/channels/app/properties/access_control.go
-@@ -271,3 +271,3 @@ func (h *AccessControlHook) PreUpdatePropertyFields(rctx request.CTX, groupID st
+@@ -399,7 +399,7 @@ func (h *AccessControlHook) PreUpdatePropertyFields(rctx request.CTX, groupID st
+ }
+ 
  // PreCountPropertyFields is a no-op — counts don't expose per-row metadata,
 -// so access control doesn't apply. License gating happens in LicenseCheckHook.
 +// so access control doesn't apply.
  func (h *AccessControlHook) PreCountPropertyFields(_ request.CTX, _ string) error {
+ 	return nil
+ }
 diff --git a/server/channels/app/properties/license_check.go b/server/channels/app/properties/license_check.go
 deleted file mode 100644
 index 63a13dd4..00000000
@@ -557,19 +687,25 @@ index 1c1d5cd0..00000000
 -	})
 -}
 diff --git a/server/channels/app/property_errors.go b/server/channels/app/property_errors.go
-index d17472f6..2f00d56c 100644
+index 66aa6378..f364107b 100644
 --- a/server/channels/app/property_errors.go
 +++ b/server/channels/app/property_errors.go
-@@ -45,4 +45,2 @@ func mapPropertyServiceError(where string, err error) *model.AppError {
+@@ -43,8 +43,6 @@ func mapPropertyServiceError(where string, err error) *model.AppError {
+ 		return model.NewAppError(where, "app.property_field.create.group_limit_reached.app_error", nil, err.Error(), http.StatusUnprocessableEntity).Wrap(err)
+ 	case errors.Is(err, properties.ErrTargetFieldLimitReached):
  		return model.NewAppError(where, "app.property_field.create.target_limit_reached.app_error", nil, err.Error(), http.StatusUnprocessableEntity).Wrap(err)
 -	case errors.Is(err, properties.ErrLicenseRequired):
 -		return model.NewAppError(where, "app.property.license_error", nil, "", http.StatusForbidden).Wrap(err)
  	case errors.Is(err, properties.ErrInvalidFieldAttrs):
+ 		return model.NewAppError(where, "app.property_field.invalid_attrs.app_error", nil, err.Error(), http.StatusBadRequest).Wrap(err)
+ 	case errors.Is(err, properties.ErrInvalidValue):
 diff --git a/server/channels/app/property_errors_test.go b/server/channels/app/property_errors_test.go
 index 6f9c09de..25c2b4e9 100644
 --- a/server/channels/app/property_errors_test.go
 +++ b/server/channels/app/property_errors_test.go
-@@ -82,9 +82,2 @@ func TestMapPropertyServiceError(t *testing.T) {
+@@ -80,13 +80,6 @@ func TestMapPropertyServiceError(t *testing.T) {
+ 			expectedStatus: http.StatusUnprocessableEntity,
+ 			expectDetail:   true,
  		},
 -		{
 -			name:           "license required",
@@ -579,11 +715,15 @@ index 6f9c09de..25c2b4e9 100644
 -			expectDetail:   false,
 -		},
  		{
+ 			name:           "invalid field attrs",
+ 			sentinel:       properties.ErrInvalidFieldAttrs,
 diff --git a/server/channels/app/server.go b/server/channels/app/server.go
-index a4e746ea..bfe8f3ea 100644
+index e7ed1c42..71893e63 100644
 --- a/server/channels/app/server.go
 +++ b/server/channels/app/server.go
-@@ -325,9 +325,2 @@ func NewServer(options ...Option) (*Server, error) {
+@@ -345,13 +345,6 @@ func NewServer(options ...Option) (*Server, error) {
+ 		return nil, errors.Wrap(err, "failed to look up CPA property group")
+ 	}
  
 -	// License check hook — must run before other hooks so unlicensed
 -	// operations are rejected early.
@@ -593,11 +733,15 @@ index a4e746ea..bfe8f3ea 100644
 -	s.propertyService.AddHook(licenseCheckHook)
 -
  	pluginChecker := func(pluginID string) bool {
+ 		_, err := s.ch.GetPluginStatus(pluginID)
+ 		return err == nil
 diff --git a/server/i18n/en.json b/server/i18n/en.json
-index 10d3e2cf..4aa45591 100644
+index b046f591..147db14b 100644
 --- a/server/i18n/en.json
 +++ b/server/i18n/en.json
-@@ -10972,7 +10972,2 @@
+@@ -11271,11 +11271,6 @@
+     "translation": "The property change was rejected.",
+     "description": "API error when a change to a custom property field, option or value is rejected because the request is malformed (e.g. an option refers to another field or to itself)."
    },
 -  {
 -    "id": "app.property.license_error",
@@ -605,11 +749,15 @@ index 10d3e2cf..4aa45591 100644
 -    "description": "API error when accessing a property group (custom attributes feature area) not included in the server's license."
 -  },
    {
+     "id": "app.property.not_found.app_error",
+     "translation": "The specified property does not exist.",
 diff --git a/webapp/channels/src/actions/websocket_actions.test.ts b/webapp/channels/src/actions/websocket_actions.test.ts
-index 2c4bfff7..e4a72a67 100644
+index 876701d8..5c1fa16c 100644
 --- a/webapp/channels/src/actions/websocket_actions.test.ts
 +++ b/webapp/channels/src/actions/websocket_actions.test.ts
-@@ -977,5 +977,6 @@ describe('reconnect', () => {
+@@ -991,9 +991,10 @@ describe('reconnect', () => {
+     });
+ 
      test.each([
 +        {SkuShortName: ''},
          {SkuShortName: 'starter'},
@@ -617,35 +765,76 @@ index 2c4bfff7..e4a72a67 100644
 -    ])('should not reload custom profile attribute fields on reconnect without an Enterprise license', ({SkuShortName}) => {
 +    ])('should reload custom profile attribute fields on reconnect without an Enterprise license', ({SkuShortName}) => {
          const clonedMockState = cloneDeep(mockState);
-@@ -996,3 +997,3 @@ describe('reconnect', () => {
+ 
+         mockState = mergeObjects(
+@@ -1010,7 +1011,7 @@ describe('reconnect', () => {
+         );
+ 
          reconnect();
 -        expect(getCustomProfileAttributeFields).not.toHaveBeenCalled();
 +        expect(getCustomProfileAttributeFields).toHaveBeenCalled();
  
+         // Restore mock state
+         mockState = clonedMockState;
 diff --git a/webapp/channels/src/actions/websocket_actions.ts b/webapp/channels/src/actions/websocket_actions.ts
-index 1387600f..764046ad 100644
+index 63277404..f06bd064 100644
 --- a/webapp/channels/src/actions/websocket_actions.ts
 +++ b/webapp/channels/src/actions/websocket_actions.ts
-@@ -186,3 +186,2 @@ import {getIntl} from 'utils/i18n';
+@@ -192,7 +192,6 @@ import {ActionTypes, Constants, AnnouncementBarMessages, JobStatuses, SocketEven
+ import DesktopApp from 'utils/desktop_api';
+ import {getIntl} from 'utils/i18n';
  import {MAX_OPEN_DIALOGS, getOpenDialogCount} from 'utils/interactive_dialog';
 -import {isEnterpriseLicense} from 'utils/license_utils';
  import {isChannelPopoutWindow} from 'utils/popouts/popout_windows';
-@@ -353,5 +352,3 @@ export function reconnect() {
+ import {isWithheldPropertyValue} from 'utils/properties';
+ import {getSiteURL} from 'utils/url';
+@@ -363,9 +362,7 @@ export function reconnect() {
+     });
+ 
      // Refresh custom profile attributes on reconnect
 -    if (isEnterpriseLicense(getLicense(state))) {
 -        dispatch(getCustomProfileAttributeFields());
 -    }
 +    dispatch(getCustomProfileAttributeFields());
  
+     // Refresh classification fields and values on reconnect when the feature flag is active
+     if (getFeatureFlagValue(state, 'ClassificationMarkings') === 'true') {
+@@ -1543,9 +1540,8 @@ export function handleUserAddedEvent(msg: WebSocketMessages.UserAddedToChannel):
+  * custom profile attribute slice, so the generic events have to land there too.
+  *
+  * property_field_* events for a system-targeted field fan out to every connected
+- * client, not just admins, and the custom profile attribute slice only exists
+- * under an Enterprise license. Gate on the license the same way the reconnect
+- * refresh does so unlicensed servers never touch the slice off these events.
++ * client, not just admins. Custom profile attributes need no licence here, the
++ * same as the reconnect refresh, so these events always reach the slice.
+  *
+  * The access_control group lives under a server-generated UUID. The property
+  * group cache only learns that mapping once something fetches the group by name,
+@@ -1555,7 +1551,7 @@ export function handleUserAddedEvent(msg: WebSocketMessages.UserAddedToChannel):
+  * anything missed rather than refetch on every unrelated event.
+  */
+ function isUserAttributeField(state: GlobalState, field: PropertyField): boolean {
+-    if (field.object_type !== USER_OBJECT_TYPE || !isEnterpriseLicense(getLicense(state))) {
++    if (field.object_type !== USER_OBJECT_TYPE) {
+         return false;
+     }
+     const groupId = getPropertyGroupByName(state, ACCESS_CONTROL_PROPERTY_GROUP)?.id ?? getCustomProfileAttributes(state)[0]?.group_id;
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index c5af3ced..f7f50c5e 100644
+index c290e5d8..c50340c3 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -93,3 +93,2 @@ import IntuneMAMSvg from './feature_discovery/features/images/intune_mam_svg';
+@@ -88,7 +88,6 @@ import AttributeBasedAccessControlFeatureDiscovery from './feature_discovery/fea
+ import AutoTranslationFeatureDiscovery from './feature_discovery/features/auto_translation';
+ import IntuneMAMSvg from './feature_discovery/features/images/intune_mam_svg';
  import SessionAttributesFeatureDiscovery from './feature_discovery/features/session_attributes';
 -import UserAttributesFeatureDiscovery from './feature_discovery/features/user_attributes';
  import FeatureFlags, {messages as featureFlagsMessages} from './feature_flags';
-@@ -658,21 +657,2 @@ const AdminDefinition: AdminDefinitionType = {
+ import GlobalAttributes, {searchableStrings as globalAttributesSearchableStrings} from './global_attributes';
+ import AttributeDetails from './global_attributes/attribute_details';
+@@ -644,35 +643,13 @@ const AdminDefinition: AdminDefinitionType = {
+         sectionTitle: defineMessage({id: 'admin.sidebar.systemAttributes', defaultMessage: 'System Attributes'}),
+         isHidden: it.not(it.userHasReadPermissionOnSomeResources(RESOURCE_KEYS.USER_MANAGEMENT)),
          subsections: {
 -            user_attributes_feature_discovery: {
 -                url: 'system_attributes/user_attributes',
@@ -667,7 +856,7 @@ index c5af3ced..f7f50c5e 100644
 -                restrictedIndicator: getRestrictedIndicator(true, LicenseSkus.EnterpriseAdvanced),
 -            },
              user_attributes_redirect: {
-@@ -680,9 +660,6 @@ const AdminDefinition: AdminDefinitionType = {
+                 url: 'system_attributes/user_attributes',
  
 -                // Exact complement of user_attributes_feature_discovery's
 -                // isHidden above: Enterprise+ has no page of its own here
@@ -681,23 +870,39 @@ index c5af3ced..f7f50c5e 100644
 +                // redirects there instead of falling through to the admin
 +                // console's unrelated default-page redirect.
                  schema: {
-@@ -723,3 +700,2 @@ const AdminDefinition: AdminDefinitionType = {
+                     id: 'UserAttributesRedirect',
+                     component: UserAttributesRedirect,
+@@ -709,7 +686,6 @@ const AdminDefinition: AdminDefinitionType = {
+             },
+             global_attribute_details_edit: {
                  url: `system_attributes/manage_attributes/attribute_details/:field_id(${ID_PATH_PATTERN})`,
 -                isHidden: it.not(it.minLicenseTier(LicenseSkus.Enterprise)),
                  isDisabled: it.not(it.isSystemAdmin),
-@@ -732,3 +708,2 @@ const AdminDefinition: AdminDefinitionType = {
+                 schema: {
+                     id: 'GlobalAttributeDetails',
+@@ -718,7 +694,6 @@ const AdminDefinition: AdminDefinitionType = {
+             },
+             global_attribute_details: {
                  url: 'system_attributes/manage_attributes/attribute_details',
 -                isHidden: it.not(it.minLicenseTier(LicenseSkus.Enterprise)),
                  isDisabled: it.not(it.isSystemAdmin),
-@@ -743,3 +718,2 @@ const AdminDefinition: AdminDefinitionType = {
+                 schema: {
+                     id: 'GlobalAttributeDetails',
+@@ -729,7 +704,6 @@ const AdminDefinition: AdminDefinitionType = {
+                 url: 'system_attributes/manage_attributes',
+                 title: defineMessage({id: 'admin.sidebar.global_attributes', defaultMessage: 'Attribute Management'}),
                  searchableStrings: globalAttributesSearchableStrings,
 -                isHidden: it.not(it.minLicenseTier(LicenseSkus.Enterprise)),
                  isDisabled: it.not(it.isSystemAdmin),
+                 schema: {
+                     id: 'GlobalAttributes',
 diff --git a/webapp/channels/src/components/admin_console/admin_definition_global_attributes.test.tsx b/webapp/channels/src/components/admin_console/admin_definition_global_attributes.test.tsx
 index 4321d472..c9c363dc 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition_global_attributes.test.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition_global_attributes.test.tsx
-@@ -11,29 +11,21 @@ import type {Check, ConsoleAccess} from './types';
+@@ -9,50 +9,40 @@ import AdminDefinition from './admin_definition';
+ import type {Check, ConsoleAccess} from './types';
+ 
  const config = {} as Partial<AdminConfig>;
 -
 -const enterpriseLicense = {
@@ -743,7 +948,7 @@ index 4321d472..c9c363dc 100644
 -    return check(config, {}, enterpriseLicense, true, consoleAccess, undefined, isSystemAdmin);
 +    return check(config, {}, licenses.Enterprise, true, consoleAccess, undefined, isSystemAdmin);
  }
-@@ -41,17 +33,15 @@ function isDisabled(isSystemAdmin: boolean) {
+ 
  describe('AdminDefinition - Global Attributes access gate', () => {
 -    test('is hidden below Enterprise license', () => {
 -        expect(isHidden(config, professionalLicense)).toBe(true);
@@ -770,11 +975,14 @@ index 4321d472..c9c363dc 100644
 +        expect(isDisabled(page, true)).toBe(false);
 +        expect(isDisabled(page, false)).toBe(true);
      });
+ });
 diff --git a/webapp/channels/src/components/admin_console/admin_definition_user_attributes.test.tsx b/webapp/channels/src/components/admin_console/admin_definition_user_attributes.test.tsx
 index 80a68d60..fd587bee 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition_user_attributes.test.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition_user_attributes.test.tsx
-@@ -3,81 +3,26 @@
+@@ -1,84 +1,29 @@
+ // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+ // See LICENSE.txt for license information.
  
 -import type {AdminConfig, ClientLicense} from '@mattermost/types/config';
 -
@@ -873,105 +1081,149 @@ index 80a68d60..fd587bee 100644
 +            expect(subsection.isHidden).toBeUndefined();
 +        }
      });
+ });
 diff --git a/webapp/channels/src/components/admin_console/system_user_detail/index.ts b/webapp/channels/src/components/admin_console/system_user_detail/index.ts
 index b4850c14..798bbdea 100644
 --- a/webapp/channels/src/components/admin_console/system_user_detail/index.ts
 +++ b/webapp/channels/src/components/admin_console/system_user_detail/index.ts
-@@ -13,3 +13,3 @@ import {updateUserActive, updateUserAuth, getUser, patchUser, updateUserMfa, get
+@@ -11,7 +11,7 @@ import {getUserPreferences} from 'mattermost-redux/actions/preferences';
+ import {addUserToTeam} from 'mattermost-redux/actions/teams';
+ import {updateUserActive, updateUserAuth, getUser, patchUser, updateUserMfa, getCustomProfileAttributeValues, saveCustomProfileAttribute, uploadProfileImage, setDefaultProfileImage} from 'mattermost-redux/actions/users';
  import {Permissions} from 'mattermost-redux/constants';
 -import {getConfig, getCustomProfileAttributes, getLicense} from 'mattermost-redux/selectors/entities/general';
 +import {getConfig, getCustomProfileAttributes} from 'mattermost-redux/selectors/entities/general';
  import {haveISystemPermission} from 'mattermost-redux/selectors/entities/roles';
-@@ -21,4 +21,2 @@ import {getShowLockedManageUserSettings, getShowManageUserSettings} from 'select
+ import {getCurrentUserId} from 'mattermost-redux/selectors/entities/users';
+ 
+@@ -19,14 +19,11 @@ import {setNavigationBlocked} from 'actions/admin_actions';
+ import {openModal} from 'actions/views/modals';
+ import {getShowLockedManageUserSettings, getShowManageUserSettings} from 'selectors/admin_console';
  
 -import {isEnterpriseLicense} from 'utils/license_utils';
 -
  import SystemUserDetail from './system_user_detail';
-@@ -26,5 +24,4 @@ import SystemUserDetail from './system_user_detail';
+ 
  function mapStateToProps(state: GlobalState) {
 -    const license = getLicense(state);
      const config = getConfig(state);
 -    const customProfileAttributeEnabled = isEnterpriseLicense(license);
 +    const customProfileAttributeEnabled = true;
      const customProfileAttributeFields = customProfileAttributeEnabled ? getCustomProfileAttributes(state) : [];
+ 
+     const showManageUserSettings = getShowManageUserSettings(state);
 diff --git a/webapp/channels/src/components/integrations/bots/add_bot/index.ts b/webapp/channels/src/components/integrations/bots/add_bot/index.ts
 index 61bf9837..721347f1 100644
 --- a/webapp/channels/src/components/integrations/bots/add_bot/index.ts
 +++ b/webapp/channels/src/components/integrations/bots/add_bot/index.ts
-@@ -15,3 +15,3 @@ import {Permissions} from 'mattermost-redux/constants';
+@@ -13,12 +13,10 @@ import {getCustomProfileAttributeFields} from 'mattermost-redux/actions/general'
+ import {updateUserRoles, uploadProfileImage, setDefaultProfileImage, createUserAccessToken, getCustomProfileAttributeValues, updateUserCustomProfileAttributeValues} from 'mattermost-redux/actions/users';
+ import {Permissions} from 'mattermost-redux/constants';
  import {getBotAccounts} from 'mattermost-redux/selectors/entities/bots';
 -import {getConfig, getCustomProfileAttributes, getLicense} from 'mattermost-redux/selectors/entities/general';
 +import {getConfig, getCustomProfileAttributes} from 'mattermost-redux/selectors/entities/general';
  import {haveISystemPermission} from 'mattermost-redux/selectors/entities/roles';
-@@ -19,4 +19,2 @@ import {getCurrentUserId, getUser} from 'mattermost-redux/selectors/entities/use
+ import {getCurrentUserId, getUser} from 'mattermost-redux/selectors/entities/users';
  
 -import {isEnterpriseLicense} from 'utils/license_utils';
 -
  import type {GlobalState} from 'types/store';
-@@ -44,3 +42,3 @@ function mapStateToProps(state: GlobalState, ownProps: OwnProps) {
+ 
+ import AddBot from './add_bot';
+@@ -42,7 +40,7 @@ function mapStateToProps(state: GlobalState, ownProps: OwnProps) {
+     const user = bot ? getUser(state, bot.user_id) : undefined;
+     const roles = user ? user.roles : undefined;
      const maxLifetimeDays = parseInt(config.MaximumPersonalAccessTokenLifetimeDays || '0', 10);
 -    const attributesEnabled = isEnterpriseLicense(getLicense(state)) && canManageBotAttributes(bot, getCurrentUserId(state), {
 +    const attributesEnabled = canManageBotAttributes(bot, getCurrentUserId(state), {
          manageBots: haveISystemPermission(state, {permission: Permissions.MANAGE_BOTS}),
+         manageOthersBots: haveISystemPermission(state, {permission: Permissions.MANAGE_OTHERS_BOTS}),
+     });
 diff --git a/webapp/channels/src/components/logged_in/index.test.ts b/webapp/channels/src/components/logged_in/index.test.ts
 index 6f602ab5..4b21dc8e 100644
 --- a/webapp/channels/src/components/logged_in/index.test.ts
 +++ b/webapp/channels/src/components/logged_in/index.test.ts
-@@ -57,3 +57,3 @@ describe('LoggedIn mapStateToProps', () => {
+@@ -55,7 +55,7 @@ describe('LoggedIn mapStateToProps', () => {
+     });
+ 
      describe('customProfileAttributesEnabled', () => {
 -        it('should be false when not Enterprise license', () => {
 +        it('should be true without a license', () => {
              const state = mergeObjects(baseState, {
-@@ -70,3 +70,3 @@ describe('LoggedIn mapStateToProps', () => {
+                 entities: {
+                     general: {
+@@ -68,7 +68,7 @@ describe('LoggedIn mapStateToProps', () => {
+ 
+             const props = mapStateToProps(state, baseProps);
  
 -            expect(props.customProfileAttributesEnabled).toBe(false);
 +            expect(props.customProfileAttributesEnabled).toBe(true);
          });
-@@ -90,3 +90,3 @@ describe('LoggedIn mapStateToProps', () => {
+ 
+         it('should be true when Enterprise license', () => {
+@@ -88,7 +88,7 @@ describe('LoggedIn mapStateToProps', () => {
+             expect(props.customProfileAttributesEnabled).toBe(true);
+         });
  
 -        it('should be false when no license information available', () => {
 +        it('should be true when no license information is available', () => {
              const state = mergeObjects(baseState, {
-@@ -101,3 +101,3 @@ describe('LoggedIn mapStateToProps', () => {
+                 entities: {
+                     general: {
+@@ -99,7 +99,7 @@ describe('LoggedIn mapStateToProps', () => {
+ 
+             const props = mapStateToProps(state, baseProps);
  
 -            expect(props.customProfileAttributesEnabled).toBe(false);
 +            expect(props.customProfileAttributesEnabled).toBe(true);
          });
+     });
+ 
 diff --git a/webapp/channels/src/components/logged_in/index.ts b/webapp/channels/src/components/logged_in/index.ts
 index c6753eb4..0dbc9221 100644
 --- a/webapp/channels/src/components/logged_in/index.ts
 +++ b/webapp/channels/src/components/logged_in/index.ts
-@@ -17,3 +17,2 @@ import {getChannelURL} from 'selectors/urls';
+@@ -15,7 +15,6 @@ import {getCurrentUser, shouldShowTermsOfService} from 'mattermost-redux/selecto
+ import {getChannelURL} from 'selectors/urls';
+ 
  import {getHistory} from 'utils/browser_history';
 -import {isEnterpriseLicense} from 'utils/license_utils';
  import {checkIfMFARequired} from 'utils/route';
-@@ -43,3 +42,3 @@ export function mapStateToProps(state: GlobalState, ownProps: Props) {
+ import {isPermalinkURL} from 'utils/url';
+ 
+@@ -41,7 +40,7 @@ export function mapStateToProps(state: GlobalState, ownProps: Props) {
+         isCurrentChannelManuallyUnread: isManuallyUnread(state, currentChannelId),
+         mfaRequired: checkIfMFARequired(getCurrentUser(state), license, config, ownProps.match.url),
          showTermsOfService,
 -        customProfileAttributesEnabled: isEnterpriseLicense(license),
 +        customProfileAttributesEnabled: true,
      };
+ }
+ 
 diff --git a/webapp/channels/src/components/profile_popover/profile_popover.test.tsx b/webapp/channels/src/components/profile_popover/profile_popover.test.tsx
-index ccfeef8f..cd7e979e 100644
+index 891164fc..24833c49 100644
 --- a/webapp/channels/src/components/profile_popover/profile_popover.test.tsx
 +++ b/webapp/channels/src/components/profile_popover/profile_popover.test.tsx
-@@ -586,2 +586,4 @@ describe('components/ProfilePopover', () => {
+@@ -582,6 +582,8 @@ describe('components/ProfilePopover', () => {
+ 
+     test('should show start call button for admin when calls test mode is on', async () => {
          const [props, initialState] = getBasePropsAndState();
 +        (Client4.getUserCustomProfileAttributesValues as jest.Mock).mockImplementation(async () => ({}));
 +        initialState.entities!.general!.customProfileAttributes = {};
  
-@@ -607,5 +609,3 @@ describe('components/ProfilePopover', () => {
-         renderWithPluginReducers(<ProfilePopover {...props}/>, initialState);
--        await act(async () => {
--            expect(await screen.findByLabelText('Start Call')).toBeInTheDocument();
--        });
-+        expect(await screen.findByLabelText('Start Call')).toBeInTheDocument();
+         // Type assertion needed for dynamic plugin state access
+         (initialState as DeepPartial<GlobalState> & {
+@@ -719,7 +721,7 @@ describe('components/ProfilePopover', () => {
+         });
      });
-@@ -725,3 +725,3 @@ describe('components/ProfilePopover', () => {
  
 -    test('should not display attributes without Enterprise license', async () => {
 +    test('should display attributes without a license', async () => {
          const [props, initialState] = getBasePropsAndState();
-@@ -744,8 +744,5 @@ describe('components/ProfilePopover', () => {
+         (Client4.getUserCustomProfileAttributesValues as jest.Mock).mockImplementation(async () => {
+             return {
+@@ -738,12 +740,9 @@ describe('components/ProfilePopover', () => {
+         };
+ 
          renderWithPluginReducers(<ProfilePopover {...props}/>, initialState);
 -        await act(async () => {
 -            expect(await screen.queryByText('Rank')).not.toBeInTheDocument();
@@ -983,12 +1235,20 @@ index ccfeef8f..cd7e979e 100644
 +        expect(await screen.findByText('Private')).toBeInTheDocument();
 +        expect(await screen.findByText('Seargent York')).toBeInTheDocument();
      });
-@@ -861,3 +858,3 @@ describe('components/ProfilePopover', () => {
+ 
+     test('should display attributes with Enterprise license and feature flag', async () => {
+@@ -855,7 +854,7 @@ describe('components/ProfilePopover', () => {
+         expect(Client4.getUserCustomProfileAttributesValues).not.toHaveBeenCalled();
+     });
  
 -    test('should neither fetch nor display bot attributes without Enterprise license', async () => {
 +    test('should display and fetch bot attributes without a license', async () => {
          const [props, initialState] = getBasePropsAndState();
-@@ -872,6 +869,5 @@ describe('components/ProfilePopover', () => {
+         setUpBot(initialState);
+         setUpAttributes(initialState);
+@@ -866,10 +865,9 @@ describe('components/ProfilePopover', () => {
+ 
+         renderWithPluginReducers(<ProfilePopover {...props}/>, initialState);
  
 -        expect(await screen.findByText('bot description')).toBeInTheDocument();
 -        expect(screen.queryByText('Clearance')).not.toBeInTheDocument();
@@ -998,42 +1258,66 @@ index ccfeef8f..cd7e979e 100644
 +        expect(screen.getByText('Clearance')).toBeInTheDocument();
 +        expect(Client4.getUserCustomProfileAttributesValues).toHaveBeenCalledWith(props.userId);
      });
+ 
+     test('should neither fetch nor display attributes for a user when status is hidden', async () => {
 diff --git a/webapp/channels/src/components/profile_popover/profile_popover.tsx b/webapp/channels/src/components/profile_popover/profile_popover.tsx
 index 9f9f34d4..3202cbcb 100644
 --- a/webapp/channels/src/components/profile_popover/profile_popover.tsx
 +++ b/webapp/channels/src/components/profile_popover/profile_popover.tsx
-@@ -7,3 +7,2 @@ import {useDispatch, useSelector} from 'react-redux';
+@@ -5,7 +5,6 @@ import React, {useCallback, useEffect, useMemo, useState} from 'react';
+ import {useDispatch, useSelector} from 'react-redux';
+ 
  import {getCurrentChannelId, getCurrentUserId} from 'mattermost-redux/selectors/entities/common';
 -import {getLicense} from 'mattermost-redux/selectors/entities/general';
  import {getCurrentRelativeTeamUrl, getCurrentTeamId} from 'mattermost-redux/selectors/entities/teams';
-@@ -23,3 +22,2 @@ import {A11yCustomEventTypes, UserStatuses} from 'utils/constants';
+ import {getCurrentTimezone} from 'mattermost-redux/selectors/entities/timezone';
+ import {getStatusForUserId, getUser} from 'mattermost-redux/selectors/entities/users';
+@@ -21,7 +20,6 @@ import Pluggable from 'plugins/pluggable';
+ import {getHistory} from 'utils/browser_history';
+ import {A11yCustomEventTypes, UserStatuses} from 'utils/constants';
  import type {A11yFocusEventDetail} from 'utils/constants';
 -import {isEnterpriseLicense} from 'utils/license_utils';
  import * as Utils from 'utils/utils';
-@@ -82,5 +80,3 @@ const ProfilePopover = ({
+ 
+ import type {GlobalState} from 'types/store';
+@@ -80,9 +78,7 @@ const ProfilePopover = ({
+     const status = useSelector((state: GlobalState) => getStatusForUserId(state, userId) || UserStatuses.OFFLINE);
+     const currentUserTimezone = useSelector(getCurrentTimezone);
      const currentUserId = useSelector(getCurrentUserId);
 -    const license = useSelector((state: GlobalState) => getLicense(state));
 -    const isEnterprise = isEnterpriseLicense(license);
 -    const enableCustomProfileAttributes = isEnterprise && !fromWebhook;
 +    const enableCustomProfileAttributes = !fromWebhook;
  
+     const [loadingDMChannel, setLoadingDMChannel] = useState<string>();
+ 
 diff --git a/webapp/channels/src/components/user_settings/general/index.ts b/webapp/channels/src/components/user_settings/general/index.ts
 index 580092c4..ed820b70 100644
 --- a/webapp/channels/src/components/user_settings/general/index.ts
 +++ b/webapp/channels/src/components/user_settings/general/index.ts
-@@ -17,3 +17,3 @@ import {
+@@ -15,13 +15,12 @@ import {
+     getCustomProfileAttributeValues,
+ } from 'mattermost-redux/actions/users';
  import {Permissions} from 'mattermost-redux/constants';
 -import {getConfig, getCustomProfileAttributes, getLicense} from 'mattermost-redux/selectors/entities/general';
 +import {getConfig, getCustomProfileAttributes} from 'mattermost-redux/selectors/entities/general';
  import {haveISystemPermission} from 'mattermost-redux/selectors/entities/roles';
-@@ -23,3 +23,2 @@ import {getIsMobileView} from 'selectors/views/browser';
+ 
+ import {getIsMobileView} from 'selectors/views/browser';
+ 
  import {normalizeLockProfileFieldsSetting} from 'utils/constants';
 -import {isEnterpriseLicense} from 'utils/license_utils';
  
-@@ -46,5 +45,3 @@ function mapStateToProps(state: GlobalState) {
+ import type {GlobalState} from 'types/store';
+ 
+@@ -44,9 +43,7 @@ function mapStateToProps(state: GlobalState) {
+     const ldapPictureAttributeSet = config.LdapPictureAttributeSet === 'true';
+     const lockProfileFieldsForEmailUsers = normalizeLockProfileFieldsSetting(config.LockProfileFieldsForEmailUsers);
  
 -    const license = getLicense(state);
 -    const isEnterprise = isEnterpriseLicense(license);
 -    const enableCustomProfileAttributes = isEnterprise;
 +    const enableCustomProfileAttributes = true;
  
+     return {
+         isMobileView: getIsMobileView(state),

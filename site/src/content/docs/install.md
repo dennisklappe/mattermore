@@ -68,7 +68,7 @@ Two bundles are published, one per Calls line. Install one, not both.
 
 | Bundle | Calls line | Needs a LiveKit server |
 | --- | --- | --- |
-| `mattermore-calls-1002.0.16.tar.gz` | 2.x | Yes, see [self-host](/selfhost) |
+| `mattermore-calls-1002.0.17.tar.gz` | 2.x | Yes, see [self-host](/selfhost) |
 | `mattermore-calls-1000.12.7.tar.gz` | 1.x | No |
 
 Calls 2 does the media work in LiveKit, a separate service with its own TLS name

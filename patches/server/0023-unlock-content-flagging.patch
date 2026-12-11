@@ -1,8 +1,10 @@
 diff --git a/server/channels/api4/content_flagging.go b/server/channels/api4/content_flagging.go
-index e5166ed1..5cad8799 100644
+index 386bc975..1b2b1193 100644
 --- a/server/channels/api4/content_flagging.go
 +++ b/server/channels/api4/content_flagging.go
-@@ -39,15 +39,3 @@ func (api *API) InitContentFlagging() {
+@@ -37,19 +37,7 @@ func (api *API) InitContentFlagging() {
+ 	api.BaseRoutes.ContentFlagging.Handle("/config", api.APISessionRequired(getContentFlaggingSettings)).Methods(http.MethodGet)
+ }
  
 -func requireContentFlaggingAvailable(c *Context) {
 -	if !model.MinimumEnterpriseAdvancedLicense(c.App.License()) {
@@ -18,7 +20,11 @@ index e5166ed1..5cad8799 100644
 -	}
 -
  	contentFlaggingEnabled := c.App.Config().ContentFlaggingSettings.EnableContentFlagging
-@@ -483,7 +471,2 @@ func keepRemoveFlaggedPostChecks(c *Context, r *http.Request) (*model.FlagConten
+ 	if contentFlaggingEnabled == nil || !*contentFlaggingEnabled {
+ 		c.Err = model.NewAppError("requireContentFlaggingEnabled", "api.data_spillage.error.disabled", nil, "", http.StatusNotImplemented)
+@@ -493,11 +481,6 @@ func keepRemoveFlaggedPostChecks(c *Context, r *http.Request) (*model.FlagConten
+ }
+ 
  func saveContentFlaggingSettings(c *Context, w http.ResponseWriter, r *http.Request) {
 -	requireContentFlaggingAvailable(c)
 -	if c.Err != nil {
@@ -26,7 +32,11 @@ index e5166ed1..5cad8799 100644
 -	}
 -
  	var config model.ContentFlaggingSettingsRequest
-@@ -519,7 +502,2 @@ func saveContentFlaggingSettings(c *Context, w http.ResponseWriter, r *http.Requ
+ 	if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
+ 		c.SetInvalidParamWithErr("config", err)
+@@ -529,11 +512,6 @@ func saveContentFlaggingSettings(c *Context, w http.ResponseWriter, r *http.Requ
+ }
+ 
  func getContentFlaggingSettings(c *Context, w http.ResponseWriter, r *http.Request) {
 -	requireContentFlaggingAvailable(c)
 -	if c.Err != nil {
@@ -34,11 +44,15 @@ index e5166ed1..5cad8799 100644
 -	}
 -
  	if !c.App.SessionHasPermissionTo(*c.AppContext.Session(), model.PermissionManageSystem) {
+ 		c.SetPermissionError(model.PermissionManageSystem)
+ 		return
 diff --git a/server/channels/api4/content_flagging_test.go b/server/channels/api4/content_flagging_test.go
 index f0ac0de1..f3575ea6 100644
 --- a/server/channels/api4/content_flagging_test.go
 +++ b/server/channels/api4/content_flagging_test.go
-@@ -147,4 +147,10 @@ func TestRequireContentFlaggingEnabled(t *testing.T) {
+@@ -145,17 +145,21 @@ func uploadFileAndCreatePost(t *testing.T, th *TestHelper, client *model.Client4
+ func TestRequireContentFlaggingEnabled(t *testing.T) {
+ 	th := Setup(t).InitBasic(t)
  
 -	t.Run("Should set error when license is not valid", func(t *testing.T) {
 +	t.Run("Should not set error without a license when the feature is enabled", func(t *testing.T) {
@@ -50,14 +64,21 @@ index f0ac0de1..f3575ea6 100644
 +		})
 +
  		c := &Context{
-@@ -155,5 +161,3 @@ func TestRequireContentFlaggingEnabled(t *testing.T) {
+ 			App:    th.App,
+ 			Logger: th.App.Log(),
+ 		}
+ 
  		requireContentFlaggingEnabled(c)
 -		require.NotNil(t, c.Err)
 -		require.Equal(t, "api.data_spillage.error.license", c.Err.Id)
 -		require.Equal(t, http.StatusNotImplemented, c.Err.StatusCode)
 +		require.Nil(t, c.Err)
  	})
-@@ -1556 +1560,35 @@ func TestKeepFlaggedPost(t *testing.T) {
+ 
+ 	t.Run("Should set error when feature is disabled in config", func(t *testing.T) {
+@@ -1554,3 +1558,37 @@ func TestKeepFlaggedPost(t *testing.T) {
+ 		CheckErrorID(t, err, "api.data_spillage.error.invalid_channel_type")
+ 	})
  }
 +
 +func TestContentFlaggingWithoutLicense(t *testing.T) {
@@ -94,22 +115,32 @@ index f0ac0de1..f3575ea6 100644
 +	})
 +}
 diff --git a/server/config/client.go b/server/config/client.go
-index a9e0d44d..529b7e60 100644
+index 9e982be5..895ff9cf 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -163,2 +163,3 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -202,6 +202,7 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+ 	props["DelayChannelAutocomplete"] = strconv.FormatBool(*c.ExperimentalSettings.DelayChannelAutocomplete)
+ 	props["YoutubeReferrerPolicy"] = strconv.FormatBool(*c.ExperimentalSettings.YoutubeReferrerPolicy)
  	props["UniqueEmojiReactionLimitPerPost"] = strconv.FormatInt(int64(*c.ServiceSettings.UniqueEmojiReactionLimitPerPost), 10)
 +	props["ContentFlaggingEnabled"] = strconv.FormatBool(c.FeatureFlags.ContentFlagging && model.SafeDereference(c.ContentFlaggingSettings.EnableContentFlagging))
  
-@@ -255,3 +256,2 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+ 	props["EnableAttributeBasedAccessControl"] = strconv.FormatBool(*c.AccessControlSettings.EnableAttributeBasedAccessControl)
+ 	props["EnableUserManagedAttributes"] = strconv.FormatBool(*c.AccessControlSettings.EnableUserManagedAttributes)
+@@ -293,7 +294,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+ 			props["MobileEnableSecureFilePreview"] = strconv.FormatBool(*c.NativeAppSettings.MobileEnableSecureFilePreview)
+ 			props["MobileAllowPdfLinkNavigation"] = strconv.FormatBool(*c.NativeAppSettings.MobileAllowPdfLinkNavigation)
  
 -			props["ContentFlaggingEnabled"] = strconv.FormatBool(c.FeatureFlags.ContentFlagging && *c.ContentFlaggingSettings.EnableContentFlagging)
  			props["EnableAutoTranslation"] = strconv.FormatBool(c.FeatureFlags.AutoTranslation && *c.AutoTranslationSettings.Enable)
+ 			if c.FeatureFlags.AutoTranslation {
+ 				props["AutoTranslationLanguages"] = strings.Join(*c.AutoTranslationSettings.TargetLanguages, ",")
 diff --git a/server/config/client_test.go b/server/config/client_test.go
-index 1ea14066..44573dd6 100644
+index 94f804d8..983bdb86 100644
 --- a/server/config/client_test.go
 +++ b/server/config/client_test.go
-@@ -913,2 +913,26 @@ func TestGetClientConfigEnableCustomGroupsWithoutLicense(t *testing.T) {
+@@ -858,6 +858,30 @@ func TestGetClientConfigEnableCustomGroupsWithoutLicense(t *testing.T) {
+ 	}
+ }
  
 +func TestGetClientConfigContentFlaggingWithoutLicense(t *testing.T) {
 +	t.Parallel()
@@ -136,11 +167,15 @@ index 1ea14066..44573dd6 100644
 +}
 +
  func TestGenerateClientConfigLockProfileFieldsForEmailUsers(t *testing.T) {
+ 	for name, testCase := range map[string]struct {
+ 		license  *model.License
 diff --git a/server/i18n/en.json b/server/i18n/en.json
-index ee3f9f2a..8c0eafb6 100644
+index 0d90ef2a..75cffab5 100644
 --- a/server/i18n/en.json
 +++ b/server/i18n/en.json
-@@ -2747,7 +2747,2 @@
+@@ -2770,11 +2770,6 @@
+     "translation": "Quarantining a post of type '{{.PostType}}' is not allowed.",
+     "description": "API error when flagging a post whose type cannot be quarantined; {{.PostType}} is the post's internal type identifier (e.g. a system message type)."
    },
 -  {
 -    "id": "api.data_spillage.error.license",
@@ -148,23 +183,34 @@ index ee3f9f2a..8c0eafb6 100644
 -    "description": "API error when using the data spillage (flagged content review) feature without a license that includes it; 'Data Spillage Handling' is a feature name."
 -  },
    {
+     "id": "api.data_spillage.error.not_available_on_team",
+     "translation": "Data Spillage Handling feature is not enabled on this team.",
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 5d48eb7d..c5af3ced 100644
+index 64f56d25..c290e5d8 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -79,3 +79,2 @@ import {
+@@ -75,7 +75,6 @@ import {
+     ClassificationMarkingsFeatureDiscovery,
+     ComplianceExportFeatureDiscovery,
      CustomTermsOfServiceFeatureDiscovery,
 -    DataSpillageFeatureDiscovery,
      DataRetentionFeatureDiscovery,
-@@ -4168,3 +4167,2 @@ const AdminDefinition: AdminDefinitionType = {
+     GitLabFeatureDiscovery,
+     GroupsFeatureDiscovery,
+@@ -4220,39 +4219,15 @@ const AdminDefinition: AdminDefinitionType = {
+                 title: defineMessage({id: 'admin.sidebar.dataSpillage', defaultMessage: 'Data Spillage Handling'}),
+                 searchableStrings: dataSpillageSearchableStrings,
                  isHidden: it.any(
 -                    it.not(it.minLicenseTier(LicenseSkus.EnterpriseAdvanced)),
                      it.not(it.userHasReadPermissionOnResource(RESOURCE_KEYS.USER_MANAGEMENT.SYSTEM_ROLES)),
-@@ -4173,3 +4171,2 @@ const AdminDefinition: AdminDefinitionType = {
+                     it.configIsFalse('FeatureFlags', 'ContentFlagging'),
+                 ),
                  isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.USER_MANAGEMENT.SYSTEM_ROLES)),
 -                restrictedIndicator: getRestrictedIndicator(false, LicenseSkus.EnterpriseAdvanced),
                  schema: {
-@@ -4179,24 +4176,2 @@ const AdminDefinition: AdminDefinitionType = {
+                     id: 'ContentFlaggingSettings',
+                     component: ContentFlaggingSettings,
+                 },
              },
 -            content_flagging_feature_discovery: {
 -                url: 'site_config/data_spillage',
@@ -189,21 +235,29 @@ index 5d48eb7d..c5af3ced 100644
 -                restrictedIndicator: getRestrictedIndicator(true, LicenseSkus.EnterpriseAdvanced),
 -            },
              wrangler: {
+                 url: 'site_config/wrangler',
+                 title: defineMessage({id: 'admin.sidebar.move_thread', defaultMessage: 'Move Thread (Beta)'}),
 diff --git a/webapp/channels/src/components/admin_console/admin_definition_data_spillage.test.tsx b/webapp/channels/src/components/admin_console/admin_definition_data_spillage.test.tsx
 index 3d95a813..f0a0ba28 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition_data_spillage.test.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition_data_spillage.test.tsx
-@@ -10,4 +10,3 @@ import {LicenseSkus} from 'utils/constants';
+@@ -8,8 +8,7 @@ import {RESOURCE_KEYS} from 'mattermost-redux/constants/permissions_sysconsole';
+ import {LicenseSkus} from 'utils/constants';
+ 
  import AdminDefinition from './admin_definition';
 -import DataSpillageFeatureDiscovery from './feature_discovery/features/data_spillage';
 -import type {AdminDefinitionSetting, AdminDefinitionSubSection, Check, ConsoleAccess} from './types';
 +import type {AdminDefinitionSubSection, Check, ConsoleAccess} from './types';
  
-@@ -33,3 +32,2 @@ const consoleAccess = {
+ const contentFlaggingConfigEnabled = {
+     FeatureFlags: {
+@@ -31,95 +30,53 @@ const consoleAccess = {
+     write: {
+         [RESOURCE_KEYS.SITE.POSTS]: true,
          [RESOURCE_KEYS.USER_MANAGEMENT.SYSTEM_ROLES]: true,
 -        [RESOURCE_KEYS.ABOUT.EDITION_AND_LICENSE]: true,
      },
-@@ -37,7 +35,10 @@ const consoleAccess = {
+ } as ConsoleAccess;
  
 -const consoleAccessWithoutLicenseWrite = {
 -    ...consoleAccess,
@@ -218,7 +272,7 @@ index 3d95a813..f0a0ba28 100644
 +        [RESOURCE_KEYS.SITE.POSTS]: true,
 +        [RESOURCE_KEYS.USER_MANAGEMENT.SYSTEM_ROLES]: false,
      },
-@@ -45,80 +46,36 @@ const consoleAccessWithoutLicenseWrite = {
+ } as ConsoleAccess;
  
 -const professionalLicense = {
 -    IsLicensed: 'true',
@@ -319,3 +373,4 @@ index 3d95a813..f0a0ba28 100644
 +    test('is hidden from admins without read access to system roles', () => {
 +        expect(isHidden(settingsSubsection, contentFlaggingConfigEnabled, licenses['no licence'], noSystemRolesAccess)).toBe(true);
      });
+ });

@@ -1,8 +1,10 @@
 diff --git a/server/config/client.go b/server/config/client.go
-index 529b7e60..54cc30c0 100644
+index 895ff9cf..02557f8c 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -128,7 +128,7 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -167,11 +167,11 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+ 	props["SamlPositionAttributeSet"] = "false"
+ 	props["EnableCluster"] = "false"
  	props["EnableMetrics"] = "false"
 -	props["EnableBanner"] = "false"
 -	props["BannerText"] = ""
@@ -15,7 +17,11 @@ index 529b7e60..54cc30c0 100644
 +	props["BannerTextColor"] = *c.AnnouncementSettings.BannerTextColor
 +	props["AllowBannerDismissal"] = strconv.FormatBool(*c.AnnouncementSettings.AllowBannerDismissal)
  	props["EnableThemeSelection"] = "true"
-@@ -213,10 +213,2 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+ 	props["DefaultTheme"] = ""
+ 	props["AllowCustomThemes"] = "true"
+@@ -251,14 +251,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+ 			props["EnableNotificationMetrics"] = strconv.FormatBool(*c.MetricsSettings.EnableNotificationMetrics)
+ 		}
  
 -		if *license.Features.Announcement {
 -			props["EnableBanner"] = strconv.FormatBool(*c.AnnouncementSettings.EnableBanner)
@@ -26,11 +32,15 @@ index 529b7e60..54cc30c0 100644
 -		}
 -
  		if *license.Features.ThemeManagement {
+ 			props["EnableThemeSelection"] = strconv.FormatBool(*c.ThemeSettings.EnableThemeSelection)
+ 			props["DefaultTheme"] = *c.ThemeSettings.DefaultTheme
 diff --git a/server/config/client_test.go b/server/config/client_test.go
-index 44573dd6..57f08ef3 100644
+index 983bdb86..7f3bb0c4 100644
 --- a/server/config/client_test.go
 +++ b/server/config/client_test.go
-@@ -957,2 +957,21 @@ func TestGenerateClientConfigLockProfileFieldsForEmailUsers(t *testing.T) {
+@@ -902,6 +902,25 @@ func TestGenerateClientConfigLockProfileFieldsForEmailUsers(t *testing.T) {
+ 	}
+ }
  
 +func TestGetClientConfigAnnouncementBannerWithoutLicense(t *testing.T) {
 +	t.Parallel()
@@ -52,15 +62,23 @@ index 44573dd6..57f08ef3 100644
 +}
 +
  func TestGetLimitedClientConfig(t *testing.T) {
+ 	t.Parallel()
+ 	testCases := []struct {
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index d5c68fa8..4ecfb867 100644
+index cd044770..659b29da 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -75,3 +75,2 @@ import ElasticSearchSettings, {searchableStrings as elasticSearchSearchableStrin
+@@ -71,7 +71,6 @@ import GlobalDataRetentionForm from './data_retention_settings/global_policy_for
+ import DatabaseSettings, {searchableStrings as databaseSearchableStrings} from './database_settings';
+ import ElasticSearchSettings, {searchableStrings as elasticSearchSearchableStrings} from './elasticsearch_settings';
  import {
 -    AnnouncementBannerFeatureDiscovery,
      ClassificationMarkingsFeatureDiscovery,
-@@ -3386,6 +3385,3 @@ const AdminDefinition: AdminDefinitionType = {
+     ComplianceExportFeatureDiscovery,
+     CustomTermsOfServiceFeatureDiscovery,
+@@ -3438,10 +3437,7 @@ const AdminDefinition: AdminDefinitionType = {
+             announcement_banner: {
+                 url: 'site_config/announcement_banner',
                  title: defineMessage({id: 'admin.sidebar.announcement', defaultMessage: 'System-wide Notifications'}),
 -                isHidden: it.any(
 -                    it.not(it.licensedForFeature('Announcement')),
@@ -68,7 +86,11 @@ index d5c68fa8..4ecfb867 100644
 -                ),
 +                isHidden: it.not(it.userHasReadPermissionOnResource(RESOURCE_KEYS.SITE.ANNOUNCEMENT_BANNER)),
                  schema: {
-@@ -3441,24 +3437,2 @@ const AdminDefinition: AdminDefinitionType = {
+                     id: 'AnnouncementSettings',
+                     name: defineMessage({id: 'admin.site.announcementBanner', defaultMessage: 'System-wide Notifications'}),
+@@ -3493,28 +3489,6 @@ const AdminDefinition: AdminDefinitionType = {
+                         },
+                     ],
                  },
 -                restrictedIndicator: getRestrictedIndicator(),
 -            },
@@ -93,6 +115,8 @@ index d5c68fa8..4ecfb867 100644
 -                },
 -                restrictedIndicator: getRestrictedIndicator(true),
              },
+             emoji: {
+                 url: 'site_config/emoji',
 diff --git a/webapp/channels/src/components/admin_console/admin_definition_announcement_banner.test.tsx b/webapp/channels/src/components/admin_console/admin_definition_announcement_banner.test.tsx
 new file mode 100644
 index 00000000..7644f339

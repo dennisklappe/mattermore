@@ -1,8 +1,10 @@
 diff --git a/server/channels/api4/user.go b/server/channels/api4/user.go
-index 8b1f5bcf..81537ea1 100644
+index 5aca19c0..7565ad43 100644
 --- a/server/channels/api4/user.go
 +++ b/server/channels/api4/user.go
-@@ -1738,14 +1738,2 @@ func updateUserRoles(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -1736,18 +1736,6 @@ func updateUserRoles(c *Context, w http.ResponseWriter, r *http.Request) {
+ 		return
+ 	}
  
 -	// require license feature to assign "new system roles"
 -	for roleName := range strings.FieldsSeq(newRoles) {
@@ -17,11 +19,15 @@ index 8b1f5bcf..81537ea1 100644
 -	}
 -
  	auditRec := c.MakeAuditRecord(model.AuditEventUpdateUserRoles, model.AuditStatusFail)
+ 	model.AddEventParameterToAuditRec(auditRec, "roles", newRoles)
+ 	defer c.LogAuditRec(auditRec)
 diff --git a/server/channels/api4/user_test.go b/server/channels/api4/user_test.go
-index a6e40117..1c584872 100644
+index 9318dbe9..19a512ee 100644
 --- a/server/channels/api4/user_test.go
 +++ b/server/channels/api4/user_test.go
-@@ -3203,2 +3203,31 @@ func TestUpdateUserRoles(t *testing.T) {
+@@ -3225,6 +3225,35 @@ func TestUpdateUserRoles(t *testing.T) {
+ 	})
+ }
  
 +func TestUpdateUserRolesNewSystemRolesWithoutLicense(t *testing.T) {
 +	mainHelper.Parallel(t)
@@ -53,11 +59,15 @@ index a6e40117..1c584872 100644
 +}
 +
  func assertExpectedWebsocketEvent(t *testing.T, client *model.WebSocketClient, event model.WebsocketEventType, test func(*model.WebSocketEvent)) {
+ 	for {
+ 		select {
 diff --git a/server/i18n/en.json b/server/i18n/en.json
-index 4aa45591..2ef5d6f1 100644
+index 147db14b..e280fbe7 100644
 --- a/server/i18n/en.json
 +++ b/server/i18n/en.json
-@@ -6501,7 +6501,2 @@
+@@ -6662,11 +6662,6 @@
+     "translation": "Request is missing either AuthData or AuthService parameter.",
+     "description": "API error when an admin request to change a user's authentication method omits both required parameters; 'AuthData' and 'AuthService' are literal field names."
    },
 -  {
 -    "id": "api.user.update_user_roles.license.app_error",
@@ -65,15 +75,23 @@ index 4aa45591..2ef5d6f1 100644
 -    "description": "API error when assigning custom roles to a user requires the Custom Permission Schemes feature, which the license lacks; admin-facing."
 -  },
    {
+     "id": "api.user.upload_profile_user.array.app_error",
+     "translation": "Empty array under 'image' in request.",
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index f7f50c5e..4abda15b 100644
+index c50340c3..7eb1001f 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -87,3 +87,2 @@ import {
+@@ -82,7 +82,6 @@ import {
+     MobileSecurityFeatureDiscovery,
+     OpenIDFeatureDiscovery,
      SAMLFeatureDiscovery,
 -    SystemRolesFeatureDiscovery,
  } from './feature_discovery/features';
-@@ -598,7 +597,3 @@ const AdminDefinition: AdminDefinitionType = {
+ import AttributeBasedAccessControlFeatureDiscovery from './feature_discovery/features/attribute_based_access_control';
+ import AutoTranslationFeatureDiscovery from './feature_discovery/features/auto_translation';
+@@ -584,11 +583,7 @@ const AdminDefinition: AdminDefinitionType = {
+             },
+             system_role: {
                  url: `user_management/system_roles/:role_id(${ID_PATH_PATTERN})`,
 -                isHidden: it.any(
 -                    it.not(it.licensedForFeature('LDAPGroups')),
@@ -82,7 +100,11 @@ index f7f50c5e..4abda15b 100644
 -                ),
 +                isHidden: it.not(it.userHasReadPermissionOnResource(RESOURCE_KEYS.USER_MANAGEMENT.SYSTEM_ROLES)),
                  isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.USER_MANAGEMENT.SYSTEM_ROLES)),
-@@ -612,7 +607,3 @@ const AdminDefinition: AdminDefinitionType = {
+                 schema: {
+                     id: 'SystemRole',
+@@ -598,38 +593,12 @@ const AdminDefinition: AdminDefinitionType = {
+             system_roles: {
+                 url: 'user_management/system_roles',
                  title: defineMessage({id: 'admin.sidebar.systemRoles', defaultMessage: 'Delegated Granular Administration'}),
 -                isHidden: it.any(
 -                    it.not(it.licensedForFeature('LDAPGroups')),
@@ -91,7 +113,9 @@ index f7f50c5e..4abda15b 100644
 -                ),
 +                isHidden: it.not(it.userHasReadPermissionOnResource(RESOURCE_KEYS.USER_MANAGEMENT.SYSTEM_ROLES)),
                  isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.USER_MANAGEMENT.SYSTEM_ROLES)),
-@@ -622,24 +613,2 @@ const AdminDefinition: AdminDefinitionType = {
+                 schema: {
+                     id: 'SystemRoles',
+                     component: SystemRoles,
                  },
 -                restrictedIndicator: getRestrictedIndicator(),
 -            },
@@ -116,11 +140,15 @@ index f7f50c5e..4abda15b 100644
 -                },
 -                restrictedIndicator: getRestrictedIndicator(true, LicenseSkus.Enterprise),
              },
+         },
+     },
 diff --git a/webapp/channels/src/components/admin_console/manage_roles_modal/index.ts b/webapp/channels/src/components/admin_console/manage_roles_modal/index.ts
 index b831275b..2fb151ef 100644
 --- a/webapp/channels/src/components/admin_console/manage_roles_modal/index.ts
 +++ b/webapp/channels/src/components/admin_console/manage_roles_modal/index.ts
-@@ -9,7 +9,4 @@ import {loadRolesIfNeeded} from 'mattermost-redux/actions/roles';
+@@ -7,11 +7,8 @@ import type {Dispatch} from 'redux';
+ 
+ import {loadRolesIfNeeded} from 'mattermost-redux/actions/roles';
  import {updateUserRoles} from 'mattermost-redux/actions/users';
 -import {getLicense} from 'mattermost-redux/selectors/entities/general';
  import {getRoles} from 'mattermost-redux/selectors/entities/roles_helpers';
@@ -128,19 +156,31 @@ index b831275b..2fb151ef 100644
 -import {isLicensedForDelegatedAdministration} from 'utils/license_utils';
 -
  import type {GlobalState} from 'types/store';
-@@ -22,3 +19,2 @@ function mapStateToProps(state: GlobalState) {
+ 
+ import ManageRolesModal from './manage_roles_modal';
+@@ -20,7 +17,6 @@ function mapStateToProps(state: GlobalState) {
+     return {
+         userAccessTokensEnabled: state.entities.admin.config.ServiceSettings!.EnableUserAccessTokens,
          roles: getRoles(state),
 -        isLicensedForDelegatedAdmin: isLicensedForDelegatedAdministration(getLicense(state)),
      };
+ }
+ 
 diff --git a/webapp/channels/src/components/admin_console/manage_roles_modal/manage_roles_modal.test.tsx b/webapp/channels/src/components/admin_console/manage_roles_modal/manage_roles_modal.test.tsx
 index fb030043..8c4e96d9 100644
 --- a/webapp/channels/src/components/admin_console/manage_roles_modal/manage_roles_modal.test.tsx
 +++ b/webapp/channels/src/components/admin_console/manage_roles_modal/manage_roles_modal.test.tsx
-@@ -30,3 +30,2 @@ function getBaseProps(userOverride: Partial<UserProfile> = {}) {
+@@ -28,7 +28,6 @@ function getBaseProps(userOverride: Partial<UserProfile> = {}) {
+         user: TestHelper.getUserMock({id: 'user_id', username: 'manager', roles: 'system_user', ...userOverride}),
+         userAccessTokensEnabled: false,
          roles: buildRoles(),
 -        isLicensedForDelegatedAdmin: true,
          onSuccess,
-@@ -184,12 +183,4 @@ describe('admin_console/manage_roles_modal', () => {
+         onExited,
+         actions: {
+@@ -182,16 +181,8 @@ describe('admin_console/manage_roles_modal', () => {
+         });
+     });
  
 -    test('does not render the delegated roles section without an enterprise license', () => {
 -        const props = {...getBaseProps({roles: 'system_user system_manager'}), isLicensedForDelegatedAdmin: false};
@@ -155,34 +195,47 @@ index fb030043..8c4e96d9 100644
 +    test('renders the delegated roles section', () => {
 +        const props = getBaseProps({roles: 'system_user'});
          renderWithContext(<ManageRolesModal {...props}/>);
+ 
+         expect(screen.getByText('Delegated Administration Roles')).toBeInTheDocument();
 diff --git a/webapp/channels/src/components/admin_console/manage_roles_modal/manage_roles_modal.tsx b/webapp/channels/src/components/admin_console/manage_roles_modal/manage_roles_modal.tsx
-index de0671a8..284c58bf 100644
+index a15efc11..8cd942f1 100644
 --- a/webapp/channels/src/components/admin_console/manage_roles_modal/manage_roles_modal.tsx
 +++ b/webapp/channels/src/components/admin_console/manage_roles_modal/manage_roles_modal.tsx
-@@ -42,5 +42,2 @@ export type Props = {
+@@ -40,9 +40,6 @@ export type Props = {
+     userAccessTokensEnabled: boolean;
+     roles: Record<string, Role>;
  
 -    // Delegated administration roles are an Enterprise/Enterprise Advanced feature.
 -    isLicensedForDelegatedAdmin: boolean;
 -
      // defining custom function type instead of using React.MouseEventHandler
-@@ -195,6 +192,2 @@ export default class ManageRolesModal extends React.PureComponent<Props, State>
+     // to make the event optional
+     onSuccess: (roles: string) => void;
+@@ -193,10 +190,6 @@ export default class ManageRolesModal extends React.PureComponent<Props, State>
+     };
+ 
      renderDelegatedAdminRoles = () => {
 -        if (!this.props.isLicensedForDelegatedAdmin) {
 -            return null;
 -        }
 -
          // System Admins already have access to all System Console areas, so the delegated roles are irrelevant.
+         if (this.state.isSystemAdmin) {
+             return null;
 diff --git a/webapp/channels/src/utils/license_utils.test.ts b/webapp/channels/src/utils/license_utils.test.ts
 index f1c7132e..253a63e3 100644
 --- a/webapp/channels/src/utils/license_utils.test.ts
 +++ b/webapp/channels/src/utils/license_utils.test.ts
-@@ -3,4 +3,3 @@
+@@ -1,47 +1,11 @@
+ // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+ // See LICENSE.txt for license information.
  
 -import {LicenseSkus} from 'utils/constants';
 -import {isLicenseExpired, isLicenseExpiring, isLicensedForDelegatedAdministration, isLicensePastGracePeriod} from 'utils/license_utils';
 +import {isLicenseExpired, isLicenseExpiring, isLicensePastGracePeriod} from 'utils/license_utils';
  
-@@ -9,37 +8,2 @@ describe('license_utils', () => {
+ describe('license_utils', () => {
+     const millisPerDay = 24 * 60 * 60 * 1000;
  
 -    describe('isLicensedForDelegatedAdministration', () => {
 -        it('should return true for an Enterprise license with LDAPGroups enabled', () => {
@@ -220,11 +273,15 @@ index f1c7132e..253a63e3 100644
 -        });
 -    });
      describe('isLicenseExpiring', () => {
+         it('should return false if cloud expiring in 5 days', () => {
+             const license = {Id: '1234', IsLicensed: 'true', Cloud: 'true', ExpiresAt: `${Date.now() + (5 * millisPerDay)}`};
 diff --git a/webapp/channels/src/utils/license_utils.ts b/webapp/channels/src/utils/license_utils.ts
-index 26aa3c15..de77ef0e 100644
+index 624861be..18370f55 100644
 --- a/webapp/channels/src/utils/license_utils.ts
 +++ b/webapp/channels/src/utils/license_utils.ts
-@@ -100,9 +100,2 @@ export const isNonEnterpriseLicense = (license?: ClientLicense) => !isEnterprise
+@@ -97,13 +97,6 @@ export const isEnterpriseLicense = (license?: ClientLicense) => {
+ 
+ export const isNonEnterpriseLicense = (license?: ClientLicense) => !isEnterpriseLicense(license);
  
 -// Delegated Granular Administration is gated behind the LDAPGroups license feature and is
 -// not available on the Entry SKU. Mirrors the gating used by the Delegated Granular
@@ -234,3 +291,5 @@ index 26aa3c15..de77ef0e 100644
 -};
 -
  export const licenseSKUWithFirstLetterCapitalized = (license: ClientLicense) => {
+     const sku = license.SkuShortName;
+     return sku.charAt(0).toUpperCase() + sku.slice(1);

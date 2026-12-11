@@ -1,5 +1,5 @@
 diff --git a/server/channels/api4/scheduled_post.go b/server/channels/api4/scheduled_post.go
-index 1ef9b98..447c077 100644
+index 8ece9e97..7fd15fe5 100644
 --- a/server/channels/api4/scheduled_post.go
 +++ b/server/channels/api4/scheduled_post.go
 @@ -70,10 +70,6 @@ func requireScheduledPostsEnabled(c *Context) {
@@ -14,7 +14,7 @@ index 1ef9b98..447c077 100644
  
  func createSchedulePost(c *Context, w http.ResponseWriter, r *http.Request) {
 diff --git a/server/channels/app/scheduled_post.go b/server/channels/app/scheduled_post.go
-index 0df0624..3e9a9a6 100644
+index 0df0624b..3e9a9a6a 100644
 --- a/server/channels/app/scheduled_post.go
 +++ b/server/channels/app/scheduled_post.go
 @@ -13,7 +13,7 @@ import (
@@ -27,7 +27,7 @@ index 0df0624..3e9a9a6 100644
  func (a *App) recurringScheduledPostsEnabled() bool {
  	return a.Config().FeatureFlags.RecurringScheduledPosts
 diff --git a/server/channels/app/scheduled_post_job.go b/server/channels/app/scheduled_post_job.go
-index 6515e8f..d78b66f 100644
+index 6515e8f6..d78b66f7 100644
 --- a/server/channels/app/scheduled_post_job.go
 +++ b/server/channels/app/scheduled_post_job.go
 @@ -32,10 +32,6 @@ func (a *App) ProcessScheduledPosts(rctx request.CTX) {
@@ -42,10 +42,10 @@ index 6515e8f..d78b66f 100644
  	afterTime := beforeTime - (24 * 60 * 60 * 1000) // subtracting 24 hours from beforeTime
  	lastScheduledPostId := ""
 diff --git a/server/config/client.go b/server/config/client.go
-index d977af2..75d7eca 100644
+index 89b56a81..dcb6f5b6 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -156,6 +156,7 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -197,6 +197,7 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  	props["BurnOnReadDurationSeconds"] = strconv.Itoa(*c.ServiceSettings.BurnOnReadDurationSeconds)
  	props["BurnOnReadMaximumTimeToLiveSeconds"] = strconv.Itoa(*c.ServiceSettings.BurnOnReadMaximumTimeToLiveSeconds)
  	props["AllowSyncedDrafts"] = strconv.FormatBool(*c.ServiceSettings.AllowSyncedDrafts)
@@ -53,7 +53,7 @@ index d977af2..75d7eca 100644
  	props["DelayChannelAutocomplete"] = strconv.FormatBool(*c.ExperimentalSettings.DelayChannelAutocomplete)
  	props["YoutubeReferrerPolicy"] = strconv.FormatBool(*c.ExperimentalSettings.YoutubeReferrerPolicy)
  	props["UniqueEmojiReactionLimitPerPost"] = strconv.FormatInt(int64(*c.ServiceSettings.UniqueEmojiReactionLimitPerPost), 10)
-@@ -238,7 +239,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -278,7 +279,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  		if model.MinimumProfessionalLicense(license) {
  			props["EnableCustomGroups"] = strconv.FormatBool(*c.ServiceSettings.EnableCustomGroups)
  			props["PostAcknowledgements"] = "true"
@@ -62,10 +62,10 @@ index d977af2..75d7eca 100644
  
  		if model.MinimumEnterpriseLicense(license) {
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 8d94358..21e6b21 100644
+index 6a06b233..4ad3e20b 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -3638,7 +3638,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -3691,7 +3691,6 @@ const AdminDefinition: AdminDefinitionType = {
                                      help_text: defineMessage({id: 'admin.posts.scheduledPosts.description', defaultMessage: 'When enabled, users can schedule and send messages in the future.'}),
                                      help_text_markdown: false,
                                      isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.SITE.POSTS)),
@@ -74,7 +74,7 @@ index 8d94358..21e6b21 100644
                              ],
                          },
 diff --git a/webapp/channels/src/components/drafts/drafts_link/drafts_link.test.tsx b/webapp/channels/src/components/drafts/drafts_link/drafts_link.test.tsx
-index 9116d42..7f1560a 100644
+index 9116d42b..7f1560a8 100644
 --- a/webapp/channels/src/components/drafts/drafts_link/drafts_link.test.tsx
 +++ b/webapp/channels/src/components/drafts/drafts_link/drafts_link.test.tsx
 @@ -147,7 +147,7 @@ describe('components/drafts/drafts_link', () => {
@@ -112,7 +112,7 @@ index 9116d42..7f1560a 100644
          const fetchTeamScheduledPosts = require('mattermost-redux/actions/scheduled_posts').fetchTeamScheduledPosts;
          const state: DeepPartial<GlobalState> = {
 diff --git a/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/scheduled_posts.test.ts b/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/scheduled_posts.test.ts
-index 268e5b4..77d7752 100644
+index 268e5b40..77d7752e 100644
 --- a/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/scheduled_posts.test.ts
 +++ b/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/scheduled_posts.test.ts
 @@ -54,11 +54,11 @@ describe('isRecurringScheduledPostsEnabled', () => {
@@ -130,7 +130,7 @@ index 268e5b4..77d7752 100644
  
      it('should be disabled when the feature flag is missing from the config', () => {
 diff --git a/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/scheduled_posts.ts b/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/scheduled_posts.ts
-index 203b1f4..6edc461 100644
+index 203b1f4c..6edc461a 100644
 --- a/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/scheduled_posts.ts
 +++ b/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/scheduled_posts.ts
 @@ -1,13 +1,13 @@

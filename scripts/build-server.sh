@@ -51,7 +51,12 @@ fi
 # screens stay hidden and the licence badges stay put. Roughly four minutes.
 if [ "${SKIP_WEBAPP:-}" != "1" ]; then
     echo "==> building the web app"
-    ( cd "$WORK/webapp" && npm ci --no-audit --no-fund --engine-strict=false )
+    # v12.2.0 shipped a package-lock.json that disagrees with its package.json
+    # (react-is), which makes npm ci refuse. Fall back to a normal install so a
+    # lockfile slip upstream does not block the build.
+    ( cd "$WORK/webapp" && { npm ci --no-audit --no-fund --engine-strict=false \
+        || { echo "==> npm ci failed, lockfile out of sync upstream, using npm install"; \
+             npm install --no-audit --no-fund --engine-strict=false; }; } )
     ( cd "$WORK/webapp" && NODE_OPTIONS=--max-old-space-size=6144 npm run build )
     rm -rf "$(dirname "$OUT")/client"
     cp -r "$WORK/webapp/channels/dist" "$(dirname "$OUT")/client"

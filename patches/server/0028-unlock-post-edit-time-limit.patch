@@ -1,8 +1,10 @@
 diff --git a/webapp/channels/src/packages/mattermost-redux/src/utils/post_utils.test.ts b/webapp/channels/src/packages/mattermost-redux/src/utils/post_utils.test.ts
-index 90b7e3be..f54c5df6 100644
+index 2fcd2214..ffcbbe24 100644
 --- a/webapp/channels/src/packages/mattermost-redux/src/utils/post_utils.test.ts
 +++ b/webapp/channels/src/packages/mattermost-redux/src/utils/post_utils.test.ts
-@@ -108,2 +108,32 @@ describe('PostUtils', () => {
+@@ -106,6 +106,36 @@ describe('PostUtils', () => {
+         const channelId = 'channel-id';
+         const userId = 'user-id';
  
 +        it.each([
 +            ['no license', {IsLicensed: 'false'}],
@@ -35,12 +37,18 @@ index 90b7e3be..f54c5df6 100644
 +        });
 +
          it('should work with new permissions version', () => {
+             let newVersionState = {
+                 entities: {
 diff --git a/webapp/channels/src/packages/mattermost-redux/src/utils/post_utils.ts b/webapp/channels/src/packages/mattermost-redux/src/utils/post_utils.ts
-index 65f012a5..aa8d5d62 100644
+index 4ce8cb57..c1678346 100644
 --- a/webapp/channels/src/packages/mattermost-redux/src/utils/post_utils.ts
 +++ b/webapp/channels/src/packages/mattermost-redux/src/utils/post_utils.ts
-@@ -80,3 +80,3 @@ export function canEditPost(state: GlobalState, config: any, license: any, teamI
+@@ -78,7 +78,7 @@ export function canEditPost(state: GlobalState, config: any, license: any, teamI
+ 
+     const permission = isOwner ? Permissions.EDIT_POST : Permissions.EDIT_OTHERS_POSTS;
      canEdit = haveIChannelPermission(state, teamId, channelId, permission);
 -    if (license.IsLicensed === 'true' && config.PostEditTimeLimit !== '-1' && config.PostEditTimeLimit !== -1) {
 +    if (config.PostEditTimeLimit !== '-1' && config.PostEditTimeLimit !== -1) {
          const timeLeft = (post.create_at + (config.PostEditTimeLimit * 1000)) - Date.now();
+         if (timeLeft <= 0) {
+             canEdit = false;

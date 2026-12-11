@@ -2,7 +2,9 @@ diff --git a/server/channels/api4/terms_of_service.go b/server/channels/api4/ter
 index cfbfb24e..b1e86953 100644
 --- a/server/channels/api4/terms_of_service.go
 +++ b/server/channels/api4/terms_of_service.go
-@@ -37,7 +37,2 @@ func createTermsOfService(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -35,11 +35,6 @@ func createTermsOfService(c *Context, w http.ResponseWriter, r *http.Request) {
+ 		return
+ 	}
  
 -	if license := c.App.Channels().License(); license == nil || !*license.Features.CustomTermsOfService {
 -		c.Err = model.NewAppError("createTermsOfService", "api.create_terms_of_service.custom_terms_of_service_disabled.app_error", nil, "", http.StatusBadRequest)
@@ -10,16 +12,24 @@ index cfbfb24e..b1e86953 100644
 -	}
 -
  	auditRec := c.MakeAuditRecord(model.AuditEventCreateTermsOfService, model.AuditStatusFail)
+ 	defer c.LogAuditRec(auditRec)
+ 
 diff --git a/server/channels/api4/terms_of_service_test.go b/server/channels/api4/terms_of_service_test.go
 index cd130bae..b9c95c45 100644
 --- a/server/channels/api4/terms_of_service_test.go
 +++ b/server/channels/api4/terms_of_service_test.go
-@@ -11,4 +11,2 @@ import (
+@@ -9,8 +9,6 @@ import (
+ 
+ 	"github.com/stretchr/testify/assert"
  	"github.com/stretchr/testify/require"
 -
 -	"github.com/mattermost/mattermost/server/public/model"
  )
-@@ -46,9 +44,4 @@ func TestCreateTermsOfServiceAdminUser(t *testing.T) {
+ 
+ func TestGetTermsOfService(t *testing.T) {
+@@ -44,16 +42,15 @@ func TestCreateTermsOfServiceAdminUser(t *testing.T) {
+ 	th := Setup(t).InitBasic(t)
+ 	client := th.SystemAdminClient
  
 -	termsOfService, _, err := client.CreateTermsOfService(context.Background(), "terms of service new", th.SystemAdminUser.Id)
 -	CheckErrorID(t, err, "api.create_terms_of_service.custom_terms_of_service_disabled.app_error")
@@ -31,7 +41,9 @@ index cd130bae..b9c95c45 100644
 +	// No license is installed.
 +	termsOfService, _, err := client.CreateTermsOfService(context.Background(), "terms of service new_2", th.SystemAdminUser.Id)
  	require.NoError(t, err)
-@@ -58,2 +51,6 @@ func TestCreateTermsOfServiceAdminUser(t *testing.T) {
+ 	assert.NotEmpty(t, termsOfService.Id)
+ 	assert.NotEmpty(t, termsOfService.CreateAt)
+ 	assert.Equal(t, "terms of service new_2", termsOfService.Text)
  	assert.Equal(t, th.SystemAdminUser.Id, termsOfService.UserId)
 +
 +	latest, _, err := client.GetTermsOfService(context.Background(), "")
@@ -39,15 +51,21 @@ index cd130bae..b9c95c45 100644
 +	assert.Equal(t, termsOfService.Id, latest.Id)
  }
 diff --git a/server/config/client.go b/server/config/client.go
-index 54cc30c0..fb9c8004 100644
+index 02557f8c..dcc00abc 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -21,2 +21,4 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -60,6 +60,8 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+ 	props["EnableCustomUserStatuses"] = strconv.FormatBool(*c.TeamSettings.EnableCustomUserStatuses)
+ 	props["EnableLastActiveTime"] = strconv.FormatBool(*c.TeamSettings.EnableLastActiveTime)
  	props["EnableUserDeactivation"] = strconv.FormatBool(*c.TeamSettings.EnableUserDeactivation)
 +	props["EnableCustomTermsOfService"] = strconv.FormatBool(*c.SupportSettings.CustomTermsOfServiceEnabled)
 +	props["CustomTermsOfServiceReAcceptancePeriod"] = strconv.FormatInt(int64(*c.SupportSettings.CustomTermsOfServiceReAcceptancePeriod), 10)
  	props["RestrictDirectMessage"] = *c.TeamSettings.RestrictDirectMessage
-@@ -391,7 +393,2 @@ func GenerateLimitedClientConfig(c *model.Config, telemetryID string, license *m
+ 	props["TeammateNameDisplay"] = *c.TeamSettings.TeammateNameDisplay
+ 	props["LockTeammateNameDisplay"] = strconv.FormatBool(*c.TeamSettings.LockTeammateNameDisplay)
+@@ -401,11 +403,6 @@ func GenerateLimitedClientConfig(c *model.Config, telemetryID string, license *m
+ 			props["SamlLoginButtonText"] = *c.SamlSettings.LoginButtonText
+ 		}
  
 -		if *license.Features.CustomTermsOfService {
 -			props["EnableCustomTermsOfService"] = strconv.FormatBool(*c.SupportSettings.CustomTermsOfServiceEnabled)
@@ -55,11 +73,15 @@ index 54cc30c0..fb9c8004 100644
 -		}
 -
  		if *license.Features.MFA {
+ 			props["EnforceMultifactorAuthentication"] = strconv.FormatBool(*c.ServiceSettings.EnforceMultifactorAuthentication)
+ 		}
 diff --git a/server/config/client_test.go b/server/config/client_test.go
-index 57f08ef3..f3bb396f 100644
+index 7f3bb0c4..d25c4fe2 100644
 --- a/server/config/client_test.go
 +++ b/server/config/client_test.go
-@@ -937,2 +937,19 @@ func TestGetClientConfigContentFlaggingWithoutLicense(t *testing.T) {
+@@ -882,6 +882,23 @@ func TestGetClientConfigContentFlaggingWithoutLicense(t *testing.T) {
+ 	}
+ }
  
 +func TestGetClientConfigCustomTermsOfServiceWithoutLicense(t *testing.T) {
 +	t.Parallel()
@@ -79,11 +101,15 @@ index 57f08ef3..f3bb396f 100644
 +}
 +
  func TestGenerateClientConfigLockProfileFieldsForEmailUsers(t *testing.T) {
+ 	for name, testCase := range map[string]struct {
+ 		license  *model.License
 diff --git a/server/i18n/en.json b/server/i18n/en.json
-index 2ef5d6f1..4769c1cc 100644
+index e280fbe7..e27e94a7 100644
 --- a/server/i18n/en.json
 +++ b/server/i18n/en.json
-@@ -2662,7 +2662,2 @@
+@@ -2685,11 +2685,6 @@
+     "translation": "Session is not OAuth but token was provided in the query string.",
+     "description": "API authentication error when a session token is passed in the URL query string for a non-OAuth session, which is not allowed."
    },
 -  {
 -    "id": "api.create_terms_of_service.custom_terms_of_service_disabled.app_error",
@@ -91,20 +117,32 @@ index 2ef5d6f1..4769c1cc 100644
 -    "description": "API error when creating custom Terms of Service while that (enterprise) feature is disabled; admin-facing."
 -  },
    {
+     "id": "api.create_terms_of_service.empty_text.app_error",
+     "translation": "Please enter text for your Custom Terms of Service.",
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 4ecfb867..fc6d5579 100644
+index 659b29da..79bf741b 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -66,3 +66,3 @@ import CustomEnableDisableGuestAccountsSetting from './custom_enable_disable_gue
+@@ -62,7 +62,7 @@ import ClusterSettings, {searchableStrings as clusterSearchableStrings} from './
+ import CustomEnableDisableGuestAccountsMagicLinkSetting, {searchableStrings as magicLinkSearchableStrings} from './custom_enable_disable_guest_accounts_magic_link_setting';
+ import CustomEnableDisableGuestAccountsSetting from './custom_enable_disable_guest_accounts_setting';
  import CustomTermsOfServiceSettings from './custom_terms_of_service_settings';
 -import {messages as customTermsOfServiceMessages, searchableStrings as customTermsOfServiceSearchableStrings} from './custom_terms_of_service_settings/custom_terms_of_service_settings';
 +import {searchableStrings as customTermsOfServiceSearchableStrings} from './custom_terms_of_service_settings/custom_terms_of_service_settings';
  import CustomURLSchemesSetting from './custom_url_schemes_setting';
-@@ -77,3 +77,2 @@ import {
+ import DataRetentionSettings from './data_retention_settings';
+ import CustomDataRetentionForm from './data_retention_settings/custom_policy_form';
+@@ -73,7 +73,6 @@ import ElasticSearchSettings, {searchableStrings as elasticSearchSearchableStrin
+ import {
+     ClassificationMarkingsFeatureDiscovery,
      ComplianceExportFeatureDiscovery,
 -    CustomTermsOfServiceFeatureDiscovery,
      DataRetentionFeatureDiscovery,
-@@ -6548,6 +6547,3 @@ const AdminDefinition: AdminDefinitionType = {
+     GitLabFeatureDiscovery,
+     GroupsFeatureDiscovery,
+@@ -6608,37 +6607,12 @@ const AdminDefinition: AdminDefinitionType = {
+                 url: 'compliance/custom_terms_of_service',
+                 title: defineMessage({id: 'admin.sidebar.customTermsOfService', defaultMessage: 'Custom Terms of Service'}),
                  searchableStrings: customTermsOfServiceSearchableStrings,
 -                isHidden: it.any(
 -                    it.not(it.licensedForFeature('CustomTermsOfService')),
@@ -112,7 +150,9 @@ index 4ecfb867..fc6d5579 100644
 -                ),
 +                isHidden: it.not(it.userHasReadPermissionOnResource(RESOURCE_KEYS.COMPLIANCE.CUSTOM_TERMS_OF_SERVICE)),
                  isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.COMPLIANCE.CUSTOM_TERMS_OF_SERVICE)),
-@@ -6557,24 +6553,2 @@ const AdminDefinition: AdminDefinitionType = {
+                 schema: {
+                     id: 'TermsOfServiceSettings',
+                     component: CustomTermsOfServiceSettings,
                  },
 -                restrictedIndicator: getRestrictedIndicator(),
 -            },
@@ -137,6 +177,8 @@ index 4ecfb867..fc6d5579 100644
 -                },
 -                restrictedIndicator: getRestrictedIndicator(true, LicenseSkus.Enterprise),
              },
+         },
+     },
 diff --git a/webapp/channels/src/components/admin_console/admin_definition_custom_terms_of_service.test.tsx b/webapp/channels/src/components/admin_console/admin_definition_custom_terms_of_service.test.tsx
 new file mode 100644
 index 00000000..32613aab
@@ -201,12 +243,18 @@ diff --git a/webapp/channels/src/packages/mattermost-redux/src/selectors/entitie
 index 67280909..d98158e6 100644
 --- a/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/users.test.ts
 +++ b/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/users.test.ts
-@@ -811,3 +811,3 @@ describe('Selectors.Users', () => {
+@@ -809,7 +809,7 @@ describe('Selectors.Users', () => {
+             },
+         } as unknown as GlobalState)).toEqual(false);
  
 -        // Test unlicensed
 +        // Test unlicensed: the feature does not depend on a license
          expect(Selectors.shouldShowTermsOfService({
-@@ -830,3 +830,21 @@ describe('Selectors.Users', () => {
+             entities: {
+                 general: {
+@@ -828,7 +828,25 @@ describe('Selectors.Users', () => {
+                     },
+                 },
              },
 -        } as unknown as GlobalState)).toEqual(false);
 +        } as unknown as GlobalState)).toEqual(true);
@@ -229,23 +277,34 @@ index 67280909..d98158e6 100644
 +            },
 +        } as unknown as GlobalState)).toEqual(true);
  
+         // Test terms already accepted
+         expect(Selectors.shouldShowTermsOfService({
 diff --git a/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/users.ts b/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/users.ts
 index 9e90d51b..11674301 100644
 --- a/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/users.ts
 +++ b/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/users.ts
-@@ -26,3 +26,3 @@ import {
+@@ -24,7 +24,7 @@ import {
+     getMembersInTeam,
+     getMembersInChannel,
  } from 'mattermost-redux/selectors/entities/common';
 -import {getConfig, getLicense} from 'mattermost-redux/selectors/entities/general';
 +import {getConfig} from 'mattermost-redux/selectors/entities/general';
  import {getDirectShowPreferences, getTeammateNameDisplaySetting} from 'mattermost-redux/selectors/entities/preferences';
-@@ -572,4 +572,3 @@ export const shouldShowTermsOfService: (state: GlobalState) => boolean = createS
+ import {secureGetFromRecord} from 'mattermost-redux/utils/post_utils';
+ import {
+@@ -570,13 +570,12 @@ export const shouldShowTermsOfService: (state: GlobalState) => boolean = createS
+     'shouldShowTermsOfService',
+     getConfig,
      getCurrentUser,
 -    getLicense,
 -    (config, user, license) => {
 +    (config, user) => {
          // Defaults to false if the user is not logged in or the setting doesn't exist
-@@ -578,3 +577,3 @@ export const shouldShowTermsOfService: (state: GlobalState) => boolean = createS
+         const acceptedTermsId = user ? user.terms_of_service_id : '';
+         const acceptedAt = user ? user.terms_of_service_create_at : 0;
  
 -        const featureEnabled = license.IsLicensed === 'true' && config.EnableCustomTermsOfService === 'true';
 +        const featureEnabled = config.EnableCustomTermsOfService === 'true';
          const reacceptanceTime = parseInt(config.CustomTermsOfServiceReAcceptancePeriod!, 10) * 1000 * 60 * 60 * 24;
+         const timeElapsed = new Date().getTime() - acceptedAt;
+         return Boolean(user && featureEnabled && (config.CustomTermsOfServiceId !== acceptedTermsId || timeElapsed > reacceptanceTime));

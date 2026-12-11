@@ -1,16 +1,16 @@
 diff --git a/server/public/model/config.go b/server/public/model/config.go
-index 3cce3a07..30646171 100644
+index 68511629..eaf1cca8 100644
 --- a/server/public/model/config.go
 +++ b/server/public/model/config.go
-@@ -141,7 +141,7 @@ const (
+@@ -145,7 +145,7 @@ const (
  	ServiceSettingsDefaultMaxURLLength           = 2048
  	ServiceSettingsMaxUniqueReactionsPerPost     = 500
  
 -	TeamSettingsDefaultSiteName              = "Mattermost"
 +	TeamSettingsDefaultSiteName              = "Mattermore"
- 	TeamSettingsDefaultMaxUsersPerTeam       = 50
+ 	TeamSettingsDefaultMaxUsersPerTeam       = 0
+ 	TeamSettingsDefaultMaxChannelsPerTeam    = 0
  	TeamSettingsDefaultCustomBrandText       = ""
- 	TeamSettingsDefaultCustomDescriptionText = ""
 diff --git a/webapp/channels/src/components/common/svg_images_components/logo_dark_blue_svg.tsx b/webapp/channels/src/components/common/svg_images_components/logo_dark_blue_svg.tsx
 index 523e2056..6c103b72 100644
 --- a/webapp/channels/src/components/common/svg_images_components/logo_dark_blue_svg.tsx
@@ -164,7 +164,7 @@ index 7543811f..edef1c62 100644
 -    clipRule: 'evenodd',
 -};
 diff --git a/webapp/channels/src/root.html b/webapp/channels/src/root.html
-index df18dc90..b0a82dad 100644
+index 4e158f95..d74e0163 100644
 --- a/webapp/channels/src/root.html
 +++ b/webapp/channels/src/root.html
 @@ -7,7 +7,7 @@

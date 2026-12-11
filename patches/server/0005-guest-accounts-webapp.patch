@@ -1,4 +1,4 @@
-From c3e3f50ee4b2b54756deb11892094562886d0a1f Mon Sep 17 00:00:00 2001
+From 8aa83af41332ca3aa42c9984a92260e7af038a9b Mon Sep 17 00:00:00 2001
 From: Dennis Klappe <dennisklappe@gmail.com>
 Date: Tue, 8 Sep 2026 14:19:40 +0200
 Subject: [PATCH] Lift the licence gate on guest accounts in the web app
@@ -31,23 +31,23 @@ See https://mattermore.dev/guest-accounts
  .../permission_team_scheme_settings.tsx       |  3 +-
  .../system_users_list_actions/index.tsx       |  5 ++--
  .../components/channel_invite_modal/index.ts  |  6 ++--
- .../invitation_modal/invite_as.test.tsx       | 12 ++++----
- .../components/invitation_modal/invite_as.tsx | 10 +++----
- 7 files changed, 24 insertions(+), 46 deletions(-)
+ .../invitation_modal/invite_as.test.tsx       | 24 +++++++--------
+ .../components/invitation_modal/invite_as.tsx |  8 ++---
+ 7 files changed, 30 insertions(+), 50 deletions(-)
 
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 8d94358b..ddd804c1 100644
+index 41530555..6a06b233 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -81,7 +81,6 @@ import {
+@@ -79,7 +79,6 @@ import {
      DataRetentionFeatureDiscovery,
      GitLabFeatureDiscovery,
      GroupsFeatureDiscovery,
 -    GuestAccessFeatureDiscovery,
      LDAPFeatureDiscovery,
      MobileSecurityFeatureDiscovery,
-     OpenIDCustomFeatureDiscovery,
-@@ -5895,10 +5894,10 @@ const AdminDefinition: AdminDefinitionType = {
+     OpenIDFeatureDiscovery,
+@@ -5957,10 +5956,10 @@ const AdminDefinition: AdminDefinitionType = {
                  url: 'authentication/guest_access',
                  title: defineMessage({id: 'admin.sidebar.guest_access', defaultMessage: 'Guest Access'}),
                  searchableStrings: magicLinkSearchableStrings,
@@ -62,7 +62,7 @@ index 8d94358b..ddd804c1 100644
                  schema: {
                      id: 'GuestAccountsSettings',
                      name: defineMessage({id: 'admin.authentication.guest_access', defaultMessage: 'Guest Access'}),
-@@ -5979,27 +5978,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -6041,27 +6040,6 @@ const AdminDefinition: AdminDefinitionType = {
                  },
                  restrictedIndicator: getRestrictedIndicator(),
              },
@@ -91,7 +91,7 @@ index 8d94358b..ddd804c1 100644
      },
      plugins: {
 diff --git a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/permission_system_scheme_settings.tsx b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/permission_system_scheme_settings.tsx
-index 77021deb..d836d0bd 100644
+index 66814272..2a7a013a 100644
 --- a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/permission_system_scheme_settings.tsx
 +++ b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/permission_system_scheme_settings.tsx
 @@ -387,7 +387,6 @@ export class PermissionSystemSchemeSettings extends React.PureComponent<Props, S
@@ -113,7 +113,7 @@ index 77021deb..d836d0bd 100644
                                  className='permissions-block'
                                  open={this.state.openRoles.guests}
 diff --git a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_team_scheme_settings/permission_team_scheme_settings.tsx b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_team_scheme_settings/permission_team_scheme_settings.tsx
-index 135d11a9..a37c3941 100644
+index 7455a4cf..1c8e0ef6 100644
 --- a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_team_scheme_settings/permission_team_scheme_settings.tsx
 +++ b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_team_scheme_settings/permission_team_scheme_settings.tsx
 @@ -713,7 +713,8 @@ export default class PermissionTeamSchemeSettings extends React.PureComponent<Pr
@@ -175,11 +175,27 @@ index 0ad8f27d..e8280d3e 100644
  
          const isGroupsEnabled = enableCustomUserGroups || (license?.IsLicensed === 'true' && license?.LDAPGroups === 'true');
 diff --git a/webapp/channels/src/components/invitation_modal/invite_as.test.tsx b/webapp/channels/src/components/invitation_modal/invite_as.test.tsx
-index c1787c6d..cf9aa0f4 100644
+index 3b6d50ea..1f395a8f 100644
 --- a/webapp/channels/src/components/invitation_modal/invite_as.test.tsx
 +++ b/webapp/channels/src/components/invitation_modal/invite_as.test.tsx
-@@ -182,7 +182,7 @@ describe('components/cloud_start_trial_btn/cloud_start_trial_btn', () => {
-         expect(screen.getByText('Upgrade')).toBeInTheDocument();
+@@ -80,7 +80,7 @@ describe('components/cloud_start_trial_btn/cloud_start_trial_btn', () => {
+         expect(screen.getAllByRole('radio')).toHaveLength(2);
+     });
+ 
+-    test('restricted badge shows "Upgrade" for post trial', () => {
++    test('no "Upgrade" badge after a trial on an unlicensed server', () => {
+         const testState = {
+             entities: {
+                 admin: {
+@@ -117,12 +117,12 @@ describe('components/cloud_start_trial_btn/cloud_start_trial_btn', () => {
+         );
+ 
+         const guestRadioButton = screen.getByDisplayValue('GUEST');
+-        expect(guestRadioButton).toBeDisabled();
++        expect(guestRadioButton).toBeEnabled();
+ 
+-        expect(screen.getByText('Upgrade')).toBeInTheDocument();
++        expect(screen.queryByText('Upgrade')).not.toBeInTheDocument();
      });
  
 -    test('guest radio-button is disabled and shows the badge guest restricted feature to invite guest when is NOT free trial for self hosted starter', () => {
@@ -187,7 +203,7 @@ index c1787c6d..cf9aa0f4 100644
          const testState = {
              entities: {
                  admin: {
-@@ -214,12 +214,12 @@ describe('components/cloud_start_trial_btn/cloud_start_trial_btn', () => {
+@@ -154,12 +154,12 @@ describe('components/cloud_start_trial_btn/cloud_start_trial_btn', () => {
          );
  
          const guestRadioButton = screen.getByDisplayValue('GUEST');
@@ -203,7 +219,7 @@ index c1787c6d..cf9aa0f4 100644
          const testState = {
              entities: {
                  admin: {
-@@ -251,9 +251,9 @@ describe('components/cloud_start_trial_btn/cloud_start_trial_btn', () => {
+@@ -191,9 +191,9 @@ describe('components/cloud_start_trial_btn/cloud_start_trial_btn', () => {
          );
  
          const guestRadioButton = screen.getByDisplayValue('GUEST');
@@ -215,32 +231,49 @@ index c1787c6d..cf9aa0f4 100644
      });
  
      test('shows the badge guest highligh feature to invite guest when IS FREE trial for cloud', () => {
+@@ -388,8 +388,8 @@ describe('components/cloud_start_trial_btn/cloud_start_trial_btn', () => {
+         expect(guestRadioButton).not.toBeDisabled();
+     });
+ 
+-    test('guest radio-button is disabled when canInviteGuests prop is undefined and defaults to system behavior', () => {
+-        // Test with self-hosted starter where guests should be disabled by default
++    test('guest radio-button stays enabled on an unlicensed self hosted server', () => {
++        // An unlicensed self-hosted server is not a starter plan for guests here
+         const testState = {
+             entities: {
+                 admin: {
+@@ -426,6 +426,6 @@ describe('components/cloud_start_trial_btn/cloud_start_trial_btn', () => {
+         );
+ 
+         const guestRadioButton = screen.getByDisplayValue('GUEST');
+-        expect(guestRadioButton).toBeDisabled();
++        expect(guestRadioButton).toBeEnabled();
+     });
+ });
 diff --git a/webapp/channels/src/components/invitation_modal/invite_as.tsx b/webapp/channels/src/components/invitation_modal/invite_as.tsx
-index 84893cc9..1a96480c 100644
+index 8d1fa697..90bfa9b0 100644
 --- a/webapp/channels/src/components/invitation_modal/invite_as.tsx
 +++ b/webapp/channels/src/components/invitation_modal/invite_as.tsx
 @@ -7,7 +7,7 @@ import {useSelector, useDispatch} from 'react-redux';
  
  import {getPrevTrialLicense} from 'mattermost-redux/actions/admin';
- import {getSubscriptionProduct, checkHadPriorTrial} from 'mattermost-redux/selectors/entities/cloud';
+ import {checkHadPriorTrial} from 'mattermost-redux/selectors/entities/cloud';
 -import {getConfig, getLicense} from 'mattermost-redux/selectors/entities/general';
 +import {getLicense} from 'mattermost-redux/selectors/entities/general';
  import {isCurrentUserSystemAdmin} from 'mattermost-redux/selectors/entities/users';
  
  import {closeModal, openModal} from 'actions/views/modals';
-@@ -49,12 +49,10 @@ export default function InviteAs(props: Props) {
+@@ -48,10 +48,10 @@ export default function InviteAs(props: Props) {
+ 
      const subscription = useSelector((state: GlobalState) => state.entities.cloud.subscription);
-     const subscriptionProduct = useSelector(getSubscriptionProduct);
      const isSystemAdmin = useSelector(isCurrentUserSystemAdmin);
 -    const config = useSelector(getConfig);
  
--    const isCloudStarter = subscriptionProduct?.sku === CloudProducts.STARTER;
 -    const isEnterpriseReady = config.BuildEnterpriseReady === 'true';
 -    const isSelfHostedStarter = isEnterpriseReady && license.IsLicensed === 'false';
--    const isStarter = isCloudStarter || isSelfHostedStarter;
-+    // Guest accounts are not a paid feature on a self-hosted server, so only the
-+    // cloud starter plan still restricts them here.
-+    const isStarter = subscriptionProduct?.sku === CloudProducts.STARTER;
++    // Guest accounts are not a paid feature on a self-hosted server, so an
++    // unlicensed one is no longer treated as a starter plan here.
++    const isSelfHostedStarter = false;
  
      let extraGuestLegend = true;
      let guestDisabledClass = '';

@@ -115,7 +115,7 @@ jobs:
       matrix:
         include:
           # Each Calls line carries its own Go requirement: 1.12.7 declares
-          # go 1.26.10 and does not compile on 1.27, while 2.0.16 needs 1.27.
+          # go 1.26.10 and does not compile on 1.27, while 2.0.17 needs 1.27.
           - series: v2
             go: '1.27'
           - series: v1
