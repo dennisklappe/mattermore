@@ -1,20 +1,26 @@
 diff --git a/server/channels/app/email/email_batching.go b/server/channels/app/email/email_batching.go
-index 8e31f916..22bd313a 100644
+index 5449931a..f9971892 100644
 --- a/server/channels/app/email/email_batching.go
 +++ b/server/channels/app/email/email_batching.go
-@@ -266,6 +266,3 @@ func (es *Service) sendBatchedEmailNotification(userID string, notifications []*
+@@ -258,10 +258,7 @@ func (es *Service) batchedEmailContentsType(notifications []*batchedNotification
+ 		return model.EmailNotificationContentsGeneric
+ 	}
  
--	emailNotificationContentsType := model.EmailNotificationContentsFull
 -	if license := es.license(); license != nil && *license.Features.EmailNotificationContents {
--		emailNotificationContentsType = *es.config().EmailSettings.EmailNotificationContentsType
+-		return *es.config().EmailSettings.EmailNotificationContentsType
 -	}
-+	emailNotificationContentsType := *es.config().EmailSettings.EmailNotificationContentsType
+-	return model.EmailNotificationContentsFull
++	return *es.config().EmailSettings.EmailNotificationContentsType
+ }
  
+ func (es *Service) sendBatchedEmailNotification(userID string, notifications []*batchedNotification) {
 diff --git a/server/channels/app/email/email_batching_test.go b/server/channels/app/email/email_batching_test.go
-index ab942a96..5cf104ab 100644
+index dc78a6f1..e3716aaf 100644
 --- a/server/channels/app/email/email_batching_test.go
 +++ b/server/channels/app/email/email_batching_test.go
-@@ -6,2 +6,12 @@ package email
+@@ -4,6 +4,16 @@
+ package email
+ 
  import (
 +	"bufio"
 +	"encoding/base64"
@@ -27,7 +33,11 @@ index ab942a96..5cf104ab 100644
 +	"strings"
 +	"sync"
  	"sync/atomic"
-@@ -238,2 +248,173 @@ func TestCheckPendingNotificationsDefaultInterval(t *testing.T) {
+ 	"testing"
+ 	"time"
+@@ -236,6 +246,177 @@ func TestCheckPendingNotificationsDefaultInterval(t *testing.T) {
+ /**
+  * Ensures that email batch interval defaults to 15 minutes if user preference is invalid
   */
 +// startFakeSMTPServer accepts every message and keeps its raw text, so a test can see what would have
 +// been mailed. It returns the port and a function that lists the messages received so far.
@@ -201,11 +211,15 @@ index ab942a96..5cf104ab 100644
 +}
 +
  func TestCheckPendingNotificationsCantParseInterval(t *testing.T) {
+ 	mainHelper.Parallel(t)
+ 	th := Setup(t).InitBasic(t)
 diff --git a/server/channels/app/notification_email.go b/server/channels/app/notification_email.go
-index bcb6e22f..14c5a975 100644
+index 44c863d8..5a5e7d50 100644
 --- a/server/channels/app/notification_email.go
 +++ b/server/channels/app/notification_email.go
-@@ -24,6 +24,3 @@ import (
+@@ -22,10 +22,7 @@ import (
+ )
+ 
  func (a *App) emailNotificationContentsType() string {
 -	if license := a.Srv().License(); license != nil && *license.Features.EmailNotificationContents {
 -		return *a.Config().EmailSettings.EmailNotificationContentsType
@@ -213,11 +227,15 @@ index bcb6e22f..14c5a975 100644
 -	return model.EmailNotificationContentsFull
 +	return *a.Config().EmailSettings.EmailNotificationContentsType
  }
+ 
+ func (a *App) buildEmailNotification(
 diff --git a/server/channels/app/notification_email_test.go b/server/channels/app/notification_email_test.go
 index 11c69208..7677bbb3 100644
 --- a/server/channels/app/notification_email_test.go
 +++ b/server/channels/app/notification_email_test.go
-@@ -71,2 +71,24 @@ func setupPreferenceMocks(th *TestHelper, userId string, useMilitaryTime bool) {
+@@ -69,6 +69,28 @@ func setupPreferenceMocks(th *TestHelper, userId string, useMilitaryTime bool) {
+ 	th.App.Srv().Store().(*mocks.Store).On("Preference").Return(&preferenceStoreMock)
+ }
  
 +func TestEmailNotificationContentsTypeWithoutLicense(t *testing.T) {
 +	th := Setup(t)
@@ -242,18 +260,28 @@ index 11c69208..7677bbb3 100644
 +}
 +
  func TestGetDirectMessageNotificationEmailSubject(t *testing.T) {
-@@ -1338,3 +1360,2 @@ func TestSendNotificationEmailDeliveryRecordFollowsSentContent(t *testing.T) {
+ 	mainHelper.Parallel(t)
+ 	expectedPrefix := "[http://localhost:8065] New Direct Message from @sender on"
+@@ -1336,7 +1358,6 @@ func TestSendNotificationEmailDeliveryRecordFollowsSentContent(t *testing.T) {
+ 		t.Helper()
+ 
  		th := setupDeliveryTracking(t)
 -		th.App.Srv().SetLicense(model.NewTestLicense())
  		th.App.UpdateConfig(func(cfg *model.Config) {
+ 			*cfg.EmailSettings.EmailNotificationContentsType = contentsAtBuild
+ 		})
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 012360c1..6347652b 100644
+index a8dbdfb0..09a134c9 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -3216,3 +3216,2 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -3268,7 +3268,6 @@ const AdminDefinition: AdminDefinitionType = {
+                                     display_name: defineMessage({id: 'admin.environment.notifications.contents.generic', defaultMessage: 'Send generic description with only sender name'}),
+                                 },
                              ],
 -                            isHidden: it.not(it.licensedForFeature('EmailNotificationContents')),
                              isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.SITE.NOTIFICATIONS)),
+                         },
+                         {
 diff --git a/webapp/channels/src/components/admin_console/admin_definition_email_notification_contents.test.tsx b/webapp/channels/src/components/admin_console/admin_definition_email_notification_contents.test.tsx
 new file mode 100644
 index 00000000..23c43c2e

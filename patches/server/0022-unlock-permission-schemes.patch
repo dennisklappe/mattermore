@@ -1,8 +1,10 @@
 diff --git a/server/channels/api4/channel.go b/server/channels/api4/channel.go
-index ea20f184..1c36d6fc 100644
+index b3b901ef..7b68a51c 100644
 --- a/server/channels/api4/channel.go
 +++ b/server/channels/api4/channel.go
-@@ -3008,7 +3008,2 @@ func updateChannelScheme(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -3153,11 +3153,6 @@ func updateChannelScheme(c *Context, w http.ResponseWriter, r *http.Request) {
+ 
+ 	model.AddEventParameterToAuditRec(auditRec, "scheme_id", *schemeID)
  
 -	if c.App.Channels().License() == nil {
 -		c.Err = model.NewAppError("Api4.UpdateChannelScheme", "api.channel.update_channel_scheme.license.error", nil, "", http.StatusForbidden)
@@ -10,11 +12,15 @@ index ea20f184..1c36d6fc 100644
 -	}
 -
  	if !c.App.SessionHasPermissionTo(*c.AppContext.Session(), model.PermissionManageSystem) {
+ 		c.SetPermissionError(model.PermissionManageSystem)
+ 		return
 diff --git a/server/channels/api4/channel_test.go b/server/channels/api4/channel_test.go
-index caa86522..20f7e615 100644
+index 4b464438..fdc08320 100644
 --- a/server/channels/api4/channel_test.go
 +++ b/server/channels/api4/channel_test.go
-@@ -6990,7 +6990,6 @@ func TestUpdateChannelScheme(t *testing.T) {
+@@ -8036,11 +8036,10 @@ func TestUpdateChannelScheme(t *testing.T) {
+ 	require.Error(t, err)
+ 	CheckForbiddenStatus(t, resp)
  
 -	// Test that a license is required.
 +	// Test that no license is required.
@@ -25,11 +31,15 @@ index caa86522..20f7e615 100644
 +	_, err = th.SystemAdminClient.UpdateChannelScheme(context.Background(), channel.Id, channelScheme.Id)
 +	require.NoError(t, err)
  	th.App.Srv().SetLicense(model.NewTestLicense(""))
+ 
+ 	// Test an invalid scheme scope.
 diff --git a/server/channels/api4/scheme.go b/server/channels/api4/scheme.go
 index b943fd86..0cac1443 100644
 --- a/server/channels/api4/scheme.go
 +++ b/server/channels/api4/scheme.go
-@@ -34,7 +34,2 @@ func createScheme(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -32,11 +32,6 @@ func createScheme(c *Context, w http.ResponseWriter, r *http.Request) {
+ 	defer c.LogAuditRec(auditRec)
+ 	model.AddEventParameterAuditableToAuditRec(auditRec, "scheme", &scheme)
  
 -	if c.App.Channels().License() == nil || (!*c.App.Channels().License().Features.CustomPermissionsSchemes && c.App.Channels().License().SkuShortName != model.LicenseShortSkuProfessional) {
 -		c.Err = model.NewAppError("Api4.CreateScheme", "api.scheme.create_scheme.license.error", nil, "", http.StatusNotImplemented)
@@ -37,7 +47,11 @@ index b943fd86..0cac1443 100644
 -	}
 -
  	if !c.App.SessionHasPermissionTo(*c.AppContext.Session(), model.PermissionSysconsoleWriteUserManagementPermissions) {
-@@ -201,7 +196,2 @@ func patchScheme(c *Context, w http.ResponseWriter, r *http.Request) {
+ 		c.SetPermissionError(model.PermissionSysconsoleWriteUserManagementPermissions)
+ 		return
+@@ -199,11 +194,6 @@ func patchScheme(c *Context, w http.ResponseWriter, r *http.Request) {
+ 	model.AddEventParameterAuditableToAuditRec(auditRec, "scheme_patch", &patch)
+ 	defer c.LogAuditRec(auditRec)
  
 -	if c.App.Channels().License() == nil || (!*c.App.Channels().License().Features.CustomPermissionsSchemes && c.App.Channels().License().SkuShortName != model.LicenseShortSkuProfessional) {
 -		c.Err = model.NewAppError("Api4.PatchScheme", "api.scheme.patch_scheme.license.error", nil, "", http.StatusNotImplemented)
@@ -45,7 +59,11 @@ index b943fd86..0cac1443 100644
 -	}
 -
  	model.AddEventParameterToAuditRec(auditRec, "scheme_id", c.Params.SchemeId)
-@@ -246,7 +236,2 @@ func deleteScheme(c *Context, w http.ResponseWriter, r *http.Request) {
+ 
+ 	scheme, err := c.App.GetScheme(c.Params.SchemeId)
+@@ -244,11 +234,6 @@ func deleteScheme(c *Context, w http.ResponseWriter, r *http.Request) {
+ 	model.AddEventParameterToAuditRec(auditRec, "scheme_id", c.Params.SchemeId)
+ 	defer c.LogAuditRec(auditRec)
  
 -	if c.App.Channels().License() == nil || (!*c.App.Channels().License().Features.CustomPermissionsSchemes && c.App.Channels().License().SkuShortName != model.LicenseShortSkuProfessional) {
 -		c.Err = model.NewAppError("Api4.DeleteScheme", "api.scheme.delete_scheme.license.error", nil, "", http.StatusNotImplemented)
@@ -53,16 +71,24 @@ index b943fd86..0cac1443 100644
 -	}
 -
  	if !c.App.SessionHasPermissionTo(*c.AppContext.Session(), model.PermissionSysconsoleWriteUserManagementPermissions) {
+ 		c.SetPermissionError(model.PermissionSysconsoleWriteUserManagementPermissions)
+ 		return
 diff --git a/server/channels/api4/scheme_test.go b/server/channels/api4/scheme_test.go
 index 85ead0e3..f96fa276 100644
 --- a/server/channels/api4/scheme_test.go
 +++ b/server/channels/api4/scheme_test.go
-@@ -142,3 +142,3 @@ func TestCreateScheme(t *testing.T) {
+@@ -140,7 +140,7 @@ func TestCreateScheme(t *testing.T) {
+ 	require.Error(t, err)
+ 	CheckForbiddenStatus(t, r5)
  
 -	// Try and create a scheme without a license.
 +	// A scheme can be created without a license.
  	th.App.Srv().SetLicense(nil)
-@@ -150,4 +150,5 @@ func TestCreateScheme(t *testing.T) {
+ 	scheme6 := &model.Scheme{
+ 		DisplayName: model.NewId(),
+@@ -148,8 +148,9 @@ func TestCreateScheme(t *testing.T) {
+ 		Description: model.NewId(),
+ 		Scope:       model.SchemeScopeTeam,
  	}
 -	_, r6, _ := th.SystemAdminClient.CreateScheme(context.Background(), scheme6)
 -	CheckNotImplementedStatus(t, r6)
@@ -70,7 +96,11 @@ index 85ead0e3..f96fa276 100644
 +	require.NoError(t, err)
 +	CheckCreatedStatus(t, r6)
  
-@@ -679,6 +680,7 @@ func TestPatchScheme(t *testing.T) {
+ 	// Create scheme with a Professional SKU license but no explicit 'custom_permissions_schemes' license feature.
+ 	lic := &model.License{
+@@ -677,10 +678,11 @@ func TestPatchScheme(t *testing.T) {
+ 	require.Error(t, err)
+ 	CheckForbiddenStatus(t, r10)
  
 -	// Test without license.
 +	// A scheme can be patched without a license.
@@ -81,7 +111,11 @@ index 85ead0e3..f96fa276 100644
 +	require.NoError(t, err)
 +	CheckOKStatus(t, r11)
  
-@@ -896,7 +898,15 @@ func TestDeleteScheme(t *testing.T) {
+ 	// Patch scheme with a Professional SKU license but no explicit 'custom_permissions_schemes' license feature.
+ 	lic := &model.License{
+@@ -894,11 +896,19 @@ func TestDeleteScheme(t *testing.T) {
+ 		require.Error(t, err)
+ 		CheckForbiddenStatus(t, r4)
  
 -		// Test without license.
 +		// A scheme can be deleted without a license. A separate scheme is used so
@@ -101,7 +135,11 @@ index 85ead0e3..f96fa276 100644
 +		require.NoError(t, err)
 +		CheckOKStatus(t, r5)
  
-@@ -964 +974,73 @@ func TestUpdateTeamSchemeWithTeamMembers(t *testing.T) {
+ 		// Delete scheme with a Professional SKU license but no explicit 'custom_permissions_schemes' license feature.
+ 		lic := &model.License{
+@@ -962,3 +972,75 @@ func TestUpdateTeamSchemeWithTeamMembers(t *testing.T) {
+ 		require.Error(t, err)
+ 	})
  }
 +
 +func TestSchemesWithoutLicense(t *testing.T) {
@@ -176,10 +214,12 @@ index 85ead0e3..f96fa276 100644
 +	CheckOKStatus(t, resp)
 +}
 diff --git a/server/channels/api4/team.go b/server/channels/api4/team.go
-index b34ed99b..967efb35 100644
+index f70d40a3..dae1218b 100644
 --- a/server/channels/api4/team.go
 +++ b/server/channels/api4/team.go
-@@ -2070,7 +2070,2 @@ func updateTeamScheme(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -2025,11 +2025,6 @@ func updateTeamScheme(c *Context, w http.ResponseWriter, r *http.Request) {
+ 	model.AddEventParameterAuditableToAuditRec(auditRec, "scheme_id_patch", &p)
+ 	defer c.LogAuditRec(auditRec)
  
 -	if c.App.Channels().License() == nil {
 -		c.Err = model.NewAppError("Api4.UpdateTeamScheme", "api.team.update_team_scheme.license.error", nil, "", http.StatusNotImplemented)
@@ -187,11 +227,15 @@ index b34ed99b..967efb35 100644
 -	}
 -
  	if !c.App.SessionHasPermissionTo(*c.AppContext.Session(), model.PermissionSysconsoleWriteUserManagementPermissions) {
+ 		c.SetPermissionError(model.PermissionSysconsoleWriteUserManagementPermissions)
+ 		return
 diff --git a/server/channels/api4/team_test.go b/server/channels/api4/team_test.go
-index 0f6ce730..5a7bd65d 100644
+index 6026ed1d..f165d842 100644
 --- a/server/channels/api4/team_test.go
 +++ b/server/channels/api4/team_test.go
-@@ -5013,7 +5013,6 @@ func TestUpdateTeamScheme(t *testing.T) {
+@@ -4925,11 +4925,10 @@ func TestUpdateTeamScheme(t *testing.T) {
+ 	require.Error(t, err)
+ 	CheckForbiddenStatus(t, resp)
  
 -	// Test that a license is required.
 +	// Test that no license is required.
@@ -202,11 +246,15 @@ index 0f6ce730..5a7bd65d 100644
 +	_, err = th.SystemAdminClient.UpdateTeamScheme(context.Background(), team.Id, teamScheme.Id)
 +	require.NoError(t, err)
  	th.App.Srv().SetLicense(model.NewTestLicense(""))
+ 
+ 	// Test an invalid scheme scope.
 diff --git a/server/i18n/en.json b/server/i18n/en.json
-index a6099280..ee3f9f2a 100644
+index 75599a6c..0d90ef2a 100644
 --- a/server/i18n/en.json
 +++ b/server/i18n/en.json
-@@ -971,7 +971,2 @@
+@@ -994,11 +994,6 @@
+     "translation": "The default channel cannot be made private.",
+     "description": "API error when converting the team's default channel (e.g. Town Square) to private, which is not allowed."
    },
 -  {
 -    "id": "api.channel.update_channel_scheme.license.error",
@@ -214,7 +262,11 @@ index a6099280..ee3f9f2a 100644
 -    "description": "API error when setting a channel's permissions scheme without a supporting license; 'scheme' is a permissions scheme."
 -  },
    {
-@@ -4571,12 +4566,2 @@
+     "id": "api.channel.update_channel_scheme.scheme_scope.error",
+     "translation": "Unable to set the scheme to the channel because the supplied scheme is not a channel scheme.",
+@@ -4742,16 +4737,6 @@
+     "translation": "You do not have permission to access this scheduled recap.",
+     "description": "API error when a user tries to access or modify a scheduled recap (recurring AI channel summary) belonging to another user."
    },
 -  {
 -    "id": "api.scheme.create_scheme.license.error",
@@ -227,7 +279,11 @@ index a6099280..ee3f9f2a 100644
 -    "description": "API error shown to a system admin when deleting a permissions scheme is not supported by the server license; source English is ungrammatical ('license not support')."
 -  },
    {
-@@ -4591,7 +4576,2 @@
+     "id": "api.scheme.get_channels_for_scheme.scope.error",
+     "translation": "Unable to get the channels for scheme because the supplied scheme is not a channel scheme.",
+@@ -4762,11 +4747,6 @@
+     "translation": "Unable to get the teams for scheme because the supplied scheme is not a team scheme.",
+     "description": "API error when listing teams for a permissions scheme whose scope is not team-level; 'scheme' is a named set of role permissions."
    },
 -  {
 -    "id": "api.scheme.patch_scheme.license.error",
@@ -235,7 +291,11 @@ index a6099280..ee3f9f2a 100644
 -    "description": "API error shown to a system admin when updating a permissions scheme is not supported by the server license."
 -  },
    {
-@@ -5071,7 +5051,2 @@
+     "id": "api.server.cws.disabled",
+     "translation": "Interactions with the Mattermost Customer Portal have been disabled by the system admin.",
+@@ -5237,11 +5217,6 @@
+     "translation": "Invalid team member update: A guest cannot be set for a single team, a System Admin must promote or demote users to/from guests.",
+     "description": "API error when trying to change guest status for one team only; guest status is account-wide and only a System Admin can promote/demote."
    },
 -  {
 -    "id": "api.team.update_team_scheme.license.error",
@@ -243,11 +303,127 @@ index a6099280..ee3f9f2a 100644
 -    "description": "API error shown to a system admin when assigning a permissions scheme to a team is not supported by the server license."
 -  },
    {
+     "id": "api.team.update_team_scheme.scheme_scope.error",
+     "translation": "Unable to set the scheme to the team because the supplied scheme is not a team scheme.",
+diff --git a/webapp/channels/src/components/admin_console/permission_schemes_settings/__snapshots__/permission_schemes_settings.test.tsx.snap b/webapp/channels/src/components/admin_console/permission_schemes_settings/__snapshots__/permission_schemes_settings.test.tsx.snap
+index bf18c74c..f59c9510 100644
+--- a/webapp/channels/src/components/admin_console/permission_schemes_settings/__snapshots__/permission_schemes_settings.test.tsx.snap
++++ b/webapp/channels/src/components/admin_console/permission_schemes_settings/__snapshots__/permission_schemes_settings.test.tsx.snap
+@@ -530,7 +530,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_schemes
+           </div>
+         </div>
+         <section
+-          aria-labelledby="_r_4_"
++          aria-labelledby="_r_6_"
+           class="_admin-panel_iwm08_2 AdminPanel clearfix AdminPanelWithLink"
+           data-testid="systemScheme"
+           id="systemScheme"
+@@ -552,7 +552,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_schemes
+                   >
+                     <h2
+                       class="_admin-panel-header__title_19tix_37"
+-                      id="_r_4_"
++                      id="_r_6_"
+                     >
+                       System Scheme
+                     </h2>
+@@ -593,7 +593,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_schemes
+           </header>
+         </section>
+         <section
+-          aria-labelledby="_r_5_"
++          aria-labelledby="_r_7_"
+           class="_admin-panel_iwm08_2 AdminPanel clearfix AdminPanelWithLink permissions-block"
+           data-testid="team-override-schemes"
+           id="team-override-schemes"
+@@ -615,7 +615,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_schemes
+                   >
+                     <h2
+                       class="_admin-panel-header__title_19tix_37"
+-                      id="_r_5_"
++                      id="_r_7_"
+                     >
+                       Team Override Schemes
+                     </h2>
+@@ -838,7 +838,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_schemes
+           </div>
+         </div>
+         <section
+-          aria-labelledby="_r_6_"
++          aria-labelledby="_r_8_"
+           class="_admin-panel_iwm08_2 AdminPanel clearfix AdminPanelWithLink"
+           data-testid="systemScheme"
+           id="systemScheme"
+@@ -860,7 +860,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_schemes
+                   >
+                     <h2
+                       class="_admin-panel-header__title_19tix_37"
+-                      id="_r_6_"
++                      id="_r_8_"
+                     >
+                       System Scheme
+                     </h2>
+@@ -901,7 +901,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_schemes
+           </header>
+         </section>
+         <section
+-          aria-labelledby="_r_7_"
++          aria-labelledby="_r_9_"
+           class="_admin-panel_iwm08_2 AdminPanel clearfix AdminPanelWithLink permissions-block"
+           data-testid="team-override-schemes"
+           id="team-override-schemes"
+@@ -923,7 +923,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_schemes
+                   >
+                     <h2
+                       class="_admin-panel-header__title_19tix_37"
+-                      id="_r_7_"
++                      id="_r_9_"
+                     >
+                       Team Override Schemes
+                     </h2>
+@@ -1146,7 +1146,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_schemes
+           </div>
+         </div>
+         <section
+-          aria-labelledby="_r_8_"
++          aria-labelledby="_r_a_"
+           class="_admin-panel_iwm08_2 AdminPanel clearfix AdminPanelWithLink"
+           data-testid="systemScheme"
+           id="systemScheme"
+@@ -1168,7 +1168,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_schemes
+                   >
+                     <h2
+                       class="_admin-panel-header__title_19tix_37"
+-                      id="_r_8_"
++                      id="_r_a_"
+                     >
+                       System Scheme
+                     </h2>
+@@ -1208,7 +1208,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_schemes
+           </header>
+         </section>
+         <section
+-          aria-labelledby="_r_9_"
++          aria-labelledby="_r_b_"
+           class="_admin-panel_iwm08_2 AdminPanel clearfix AdminPanelWithLink permissions-block"
+           data-testid="team-override-schemes"
+           id="team-override-schemes"
+@@ -1230,7 +1230,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_schemes
+                   >
+                     <h2
+                       class="_admin-panel-header__title_19tix_37"
+-                      id="_r_9_"
++                      id="_r_b_"
+                     >
+                       Team Override Schemes
+                     </h2>
 diff --git a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_schemes_settings.test.tsx b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_schemes_settings.test.tsx
 index d7881dc9..ab55dbea 100644
 --- a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_schemes_settings.test.tsx
 +++ b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_schemes_settings.test.tsx
-@@ -74,2 +74,18 @@ describe('components/admin_console/permission_schemes_settings/permission_scheme
+@@ -72,6 +72,22 @@ describe('components/admin_console/permission_schemes_settings/permission_scheme
+         expect(container).toMatchSnapshot();
+     });
  
 +    test('should show the team override schemes panel without a licence', async () => {
 +        const loadSchemes = jest.fn(() => Promise.resolve({data: [], error: {}}));
@@ -266,16 +442,24 @@ index d7881dc9..ab55dbea 100644
 +    });
 +
      test('should show migration in-progress view', async () => {
+         const loadSchemes = jest.fn(() =>
+             Promise.resolve({data: [], error: {status_code: 501}}),
 diff --git a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_schemes_settings.tsx b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_schemes_settings.tsx
-index 4aae5756..53d12779 100644
+index 0ce9625b..73c2a6f3 100644
 --- a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_schemes_settings.tsx
 +++ b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_schemes_settings.tsx
-@@ -20,3 +20,3 @@ import LoadingWrapper from 'components/widgets/loading/loading_wrapper';
+@@ -18,7 +18,7 @@ import AdminHeader from 'components/widgets/admin_console/admin_header';
+ import AdminPanelWithLink from 'components/widgets/admin_console/admin_panel_with_link';
+ import LoadingWrapper from 'components/widgets/loading/loading_wrapper';
  
 -import {DocLinks, LicenseSkus} from 'utils/constants';
 +import {DocLinks} from 'utils/constants';
  
-@@ -176,52 +176,48 @@ export default class PermissionSchemesSettings extends React.PureComponent<Props
+ import PermissionsSchemeSummary from './permissions_scheme_summary';
+ 
+@@ -174,57 +174,53 @@ export default class PermissionSchemesSettings extends React.PureComponent<Props
+                 match={this.props.match}
+             />
          ));
 -        const hasCustomSchemes = this.props.license.CustomPermissionsSchemes === 'true' || this.props.license.SkuShortName === LicenseSkus.Professional;
          const teamOverrideView = this.teamOverrideSchemesMigrationView();
@@ -328,6 +512,7 @@ index 4aae5756..53d12779 100644
 +                            location='permission_scheme_settings'
                          >
 -                            <LoadingWrapper
+-                                legacy={true}
 -                                loading={this.state.loadingMore}
 -                                text={defineMessage({id: 'admin.permissions.loadingMoreSchemes', defaultMessage: 'Loading...'})}
 -                            >
@@ -362,6 +547,7 @@ index 4aae5756..53d12779 100644
 +                        disabled={this.props.isDisabled || this.state.loadingMore}
 +                    >
 +                        <LoadingWrapper
++                            legacy={true}
 +                            loading={this.state.loadingMore}
 +                            text={defineMessage({id: 'admin.permissions.loadingMoreSchemes', defaultMessage: 'Loading...'})}
 +                        >
@@ -371,3 +557,5 @@ index 4aae5756..53d12779 100644
 +            </AdminPanelWithLink>
 +        );
      };
+ 
+     render = () => {

@@ -1,8 +1,8 @@
 diff --git a/server/public/model/config.go b/server/public/model/config.go
-index 9d27ea74..7f865ed8 100644
+index eaf1cca8..53d9132c 100644
 --- a/server/public/model/config.go
 +++ b/server/public/model/config.go
-@@ -171,11 +171,13 @@ const (
+@@ -176,11 +176,13 @@ const (
  
  	EmailSettingsDefaultFeedbackOrganization = ""
  
@@ -21,7 +21,7 @@ index 9d27ea74..7f865ed8 100644
  	SupportSettingsDefaultSupportEmail       = ""
  	SupportSettingsDefaultReAcceptancePeriod = 365
  
-@@ -218,9 +220,9 @@ const (
+@@ -223,9 +225,9 @@ const (
  	SamlSettingsCanonicalAlgorithmC14n11  = "Canonical1.1"
  	SamlSettingsDefaultCanonicalAlgorithm = SamlSettingsCanonicalAlgorithmC14n
  
@@ -87,10 +87,10 @@ index 1560bfe1..b173cbb9 100644
                              ),
                          }}
 diff --git a/webapp/channels/src/utils/constants.tsx b/webapp/channels/src/utils/constants.tsx
-index d47bbbee..09e7d43b 100644
+index a4e7825a..136fc5d1 100644
 --- a/webapp/channels/src/utils/constants.tsx
 +++ b/webapp/channels/src/utils/constants.tsx
-@@ -1049,8 +1049,8 @@ export const DraggingStateTypes = {
+@@ -1057,8 +1057,8 @@ export const DraggingStateTypes = {
  };
  
  export const AboutLinks = {

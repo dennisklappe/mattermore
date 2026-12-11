@@ -1,33 +1,55 @@
 diff --git a/server/channels/api4/group.go b/server/channels/api4/group.go
-index 797699c8..9d3f34bc 100644
+index dcc6b1cd..21d90842 100644
 --- a/server/channels/api4/group.go
 +++ b/server/channels/api4/group.go
-@@ -107,3 +107,3 @@ func (api *API) InitGroup() {
+@@ -103,7 +103,7 @@ func (api *API) InitGroup() {
+ }
+ 
  func getGroup(c *Context, w http.ResponseWriter, r *http.Request) {
 -	permissionErr := requireLicense(c)
 +	permissionErr := requireLicenseOrCustomGroups(c)
  	if permissionErr != nil {
-@@ -158,3 +158,3 @@ func getGroup(c *Context, w http.ResponseWriter, r *http.Request) {
+ 		c.Err = permissionErr
+ 		return
+@@ -154,7 +154,7 @@ func getGroup(c *Context, w http.ResponseWriter, r *http.Request) {
+ }
+ 
  func createGroup(c *Context, w http.ResponseWriter, r *http.Request) {
 -	permissionErr := requireLicense(c)
 +	permissionErr := requireLicenseOrCustomGroups(c)
  	if permissionErr != nil {
-@@ -220,3 +220,3 @@ func createGroup(c *Context, w http.ResponseWriter, r *http.Request) {
+ 		c.Err = permissionErr
+ 		return
+@@ -216,7 +216,7 @@ func createGroup(c *Context, w http.ResponseWriter, r *http.Request) {
+ }
+ 
  func patchGroup(c *Context, w http.ResponseWriter, r *http.Request) {
 -	permissionErr := requireLicense(c)
 +	permissionErr := requireLicenseOrCustomGroups(c)
  	if permissionErr != nil {
-@@ -770,3 +770,3 @@ func verifySchemeAdminAssignmentPermission(c *Context, syncableType model.GroupS
+ 		c.Err = permissionErr
+ 		return
+@@ -768,7 +768,7 @@ func verifySchemeAdminAssignmentPermission(c *Context, syncableType model.GroupS
+ }
+ 
  func getGroupMembers(c *Context, w http.ResponseWriter, r *http.Request) {
 -	permissionErr := requireLicense(c)
 +	permissionErr := requireLicenseOrCustomGroups(c)
  	if permissionErr != nil {
-@@ -920,3 +920,3 @@ func getGroupsByChannel(c *Context, w http.ResponseWriter, r *http.Request) {
+ 		c.Err = permissionErr
+ 		return
+@@ -918,7 +918,7 @@ func getGroupsByChannel(c *Context, w http.ResponseWriter, r *http.Request) {
+ }
+ 
  func getGroupsByNames(c *Context, w http.ResponseWriter, r *http.Request) {
 -	permissionErr := requireLicense(c)
 +	permissionErr := requireLicenseOrCustomGroups(c)
  	if permissionErr != nil {
-@@ -943,2 +943,13 @@ func getGroupsByNames(c *Context, w http.ResponseWriter, r *http.Request) {
+ 		c.Err = permissionErr
+ 		return
+@@ -941,6 +941,17 @@ func getGroupsByNames(c *Context, w http.ResponseWriter, r *http.Request) {
+ 		FilterAllowReference: filterAllowReference,
+ 	}
  
 +	// LDAP and plugin groups need a licence with the LDAP groups feature, so without it only custom
 +	// groups may be resolved by name. Otherwise stale rows from an earlier licence would be listed.
@@ -41,19 +63,30 @@ index 797699c8..9d3f34bc 100644
 +	}
 +
  	groups, appErr := c.App.GetGroupsByNames(groupNames, opts)
-@@ -1125,3 +1136,3 @@ func getGroups(c *Context, w http.ResponseWriter, r *http.Request) {
+ 	if appErr != nil {
+ 		c.Err = appErr
+@@ -1123,13 +1134,17 @@ func getGroupsAssociatedToChannelsByTeam(c *Context, w http.ResponseWriter, r *h
+ func getGroups(c *Context, w http.ResponseWriter, r *http.Request) {
+ 	var teamID, NotAssociatedToChannelID, ChannelIDForMemberCount string
  
 -	permissionErr := requireLicense(c)
 +	permissionErr := requireLicenseOrCustomGroups(c)
  	if permissionErr != nil {
-@@ -1132,2 +1143,6 @@ func getGroups(c *Context, w http.ResponseWriter, r *http.Request) {
+ 		c.Err = permissionErr
+ 		return
+ 	}
+ 
  	source := c.Params.GroupSource
 +	if source == "" && !ldapGroupsLicensed(c.App) {
 +		// Without the LDAP groups feature only custom groups are visible.
 +		source = model.GroupSourceCustom
 +	}
  
-@@ -1270,3 +1285,10 @@ func getGroups(c *Context, w http.ResponseWriter, r *http.Request) {
+ 	onlySyncableSources := r.URL.Query().Get("only_syncable_sources") == "true"
+ 
+@@ -1274,7 +1289,14 @@ func getGroups(c *Context, w http.ResponseWriter, r *http.Request) {
+ 		err error
+ 	)
  	if c.Params.IncludeTotalCount {
 -		totalCount, cerr := c.App.Srv().Store().Group().GroupCount()
 +		// Count the same groups the list can return, so stale LDAP rows are not counted without the feature.
@@ -65,27 +98,47 @@ index 797699c8..9d3f34bc 100644
 +			totalCount, cerr = c.App.Srv().Store().Group().GroupCountBySource(model.GroupSourceCustom)
 +		}
  		if cerr != nil {
-@@ -1295,3 +1317,3 @@ func getGroups(c *Context, w http.ResponseWriter, r *http.Request) {
+ 			c.Err = model.NewAppError("Api4.getGroups", "api.custom_groups.count_err", nil, "", http.StatusInternalServerError).Wrap(cerr)
+ 			return
+@@ -1299,7 +1321,7 @@ func getGroups(c *Context, w http.ResponseWriter, r *http.Request) {
+ }
+ 
  func deleteGroup(c *Context, w http.ResponseWriter, r *http.Request) {
 -	permissionErr := requireLicense(c)
 +	permissionErr := requireLicenseOrCustomGroups(c)
  	if permissionErr != nil {
-@@ -1349,3 +1371,3 @@ func deleteGroup(c *Context, w http.ResponseWriter, r *http.Request) {
+ 		c.Err = permissionErr
+ 		return
+@@ -1353,7 +1375,7 @@ func deleteGroup(c *Context, w http.ResponseWriter, r *http.Request) {
+ }
+ 
  func restoreGroup(c *Context, w http.ResponseWriter, r *http.Request) {
 -	permissionErr := requireLicense(c)
 +	permissionErr := requireLicenseOrCustomGroups(c)
  	if permissionErr != nil {
-@@ -1405,3 +1427,3 @@ func restoreGroup(c *Context, w http.ResponseWriter, r *http.Request) {
+ 		c.Err = permissionErr
+ 		return
+@@ -1409,7 +1431,7 @@ func restoreGroup(c *Context, w http.ResponseWriter, r *http.Request) {
+ }
+ 
  func addGroupMembers(c *Context, w http.ResponseWriter, r *http.Request) {
 -	permissionErr := requireLicense(c)
 +	permissionErr := requireLicenseOrCustomGroups(c)
  	if permissionErr != nil {
-@@ -1473,3 +1495,3 @@ func addGroupMembers(c *Context, w http.ResponseWriter, r *http.Request) {
+ 		c.Err = permissionErr
+ 		return
+@@ -1477,7 +1499,7 @@ func addGroupMembers(c *Context, w http.ResponseWriter, r *http.Request) {
+ }
+ 
  func deleteGroupMembers(c *Context, w http.ResponseWriter, r *http.Request) {
 -	permissionErr := requireLicense(c)
 +	permissionErr := requireLicenseOrCustomGroups(c)
  	if permissionErr != nil {
-@@ -1560,2 +1582,19 @@ func hasPermissionToReadGroupMembers(c *web.Context, groupID string) *model.AppE
+ 		c.Err = permissionErr
+ 		return
+@@ -1564,12 +1586,37 @@ func hasPermissionToReadGroupMembers(c *web.Context, groupID string) *model.AppE
+ 	return nil
+ }
  
 +// requireLicenseOrCustomGroups is requireLicense for the handlers that serve custom groups. Custom
 +// groups need no license, so an unlicensed server is let through while they are enabled. Anything
@@ -105,7 +158,10 @@ index 797699c8..9d3f34bc 100644
 +}
 +
  // licensedAndConfiguredForGroupBySource returns an app error if not properly license or configured for the given group type. The returned app error
-@@ -1566,2 +1605,10 @@ func hasPermissionToReadGroupMembers(c *web.Context, groupID string) *model.AppE
+ // will have a blank 'Where' field, which should be subsequently set by the caller, for example:
+ //
+ //	err := licensedAndConfiguredForGroupBySource(c.App, group.Source)
+ //	err.Where = "Api4.getGroup"
  func licensedAndConfiguredForGroupBySource(app *app.App, source model.GroupSource) *model.AppError {
 +	// Custom groups are plain database rows, so only the setting decides them.
 +	if source == model.GroupSourceCustom {
@@ -116,7 +172,11 @@ index 797699c8..9d3f34bc 100644
 +	}
 +
  	lic := app.Srv().License()
-@@ -1580,10 +1627,2 @@ func licensedAndConfiguredForGroupBySource(app *app.App, source model.GroupSourc
+ 
+ 	if lic == nil {
+@@ -1584,13 +1631,5 @@ func licensedAndConfiguredForGroupBySource(app *app.App, source model.GroupSourc
+ 		return model.NewAppError("", "api.ldap_groups.license_error", nil, "", http.StatusForbidden)
+ 	}
  
 -	if source == model.GroupSourceCustom && !model.MinimumProfessionalLicense(lic) {
 -		return model.NewAppError("", "api.custom_groups.license_error", nil, "", http.StatusBadRequest)
@@ -127,25 +187,28 @@ index 797699c8..9d3f34bc 100644
 -	}
 -
  	return nil
+ }
 diff --git a/server/channels/api4/group_test.go b/server/channels/api4/group_test.go
-index 2d2dc486..f064136c 100644
+index 6d7f71ee..69db9624 100644
 --- a/server/channels/api4/group_test.go
 +++ b/server/channels/api4/group_test.go
-@@ -7,2 +7,3 @@ import (
- 	"context"
-+	"encoding/json"
- 	"fmt"
-@@ -35,3 +36,3 @@ func TestGetGroup(t *testing.T) {
+@@ -34,11 +34,11 @@ func TestGetGroup(t *testing.T) {
+ 
+ 	_, response, err := th.Client.GetGroup(context.Background(), g.Id, "")
  	require.Error(t, err)
 -	CheckNotImplementedStatus(t, response)
 +	CheckForbiddenStatus(t, response)
  
-@@ -39,3 +40,3 @@ func TestGetGroup(t *testing.T) {
+ 	_, response, err = th.SystemAdminClient.GetGroup(context.Background(), g.Id, "")
  	require.Error(t, err)
 -	CheckNotImplementedStatus(t, response)
 +	CheckForbiddenStatus(t, response)
  
-@@ -225,2 +226,68 @@ func TestDeleteGroup(t *testing.T) {
+ 	th.App.Srv().SetLicense(model.NewTestLicense("ldap"))
+ 
+@@ -262,6 +262,72 @@ func TestDeleteGroup(t *testing.T) {
+ 	CheckOKStatus(t, response)
+ }
  
 +func TestCustomGroupsWithoutLicense(t *testing.T) {
 +	mainHelper.Parallel(t)
@@ -214,22 +277,34 @@ index 2d2dc486..f064136c 100644
 +}
 +
  func TestUndeleteGroup(t *testing.T) {
-@@ -293,3 +360,3 @@ func TestPatchGroup(t *testing.T) {
+ 	mainHelper.Parallel(t)
+ 	th := Setup(t)
+@@ -330,11 +396,11 @@ func TestPatchGroup(t *testing.T) {
+ 
+ 	_, response, err := th.Client.PatchGroup(context.Background(), g.Id, gp)
  	require.Error(t, err)
 -	CheckNotImplementedStatus(t, response)
 +	CheckForbiddenStatus(t, response)
  
-@@ -297,3 +364,3 @@ func TestPatchGroup(t *testing.T) {
+ 	_, response, err = th.SystemAdminClient.PatchGroup(context.Background(), g.Id, gp)
  	require.Error(t, err)
 -	CheckNotImplementedStatus(t, response)
 +	CheckForbiddenStatus(t, response)
  
-@@ -1936,3 +2003,3 @@ func TestGetGroups(t *testing.T) {
+ 	th.App.Srv().SetLicense(model.NewTestLicenseSKU(model.LicenseShortSkuProfessional, "ldap"))
+ 
+@@ -1973,7 +2039,7 @@ func TestGetGroups(t *testing.T) {
+ 		th.App.Srv().SetLicense(nil)
+ 		groups, response, err := th.SystemAdminClient.GetGroups(context.Background(), opts)
  		require.Error(t, err)
 -		CheckNotImplementedStatus(t, response)
 +		CheckForbiddenStatus(t, response)
  		assert.Nil(t, groups)
-@@ -2284,5 +2351,5 @@ func TestGetGroupsByNames(t *testing.T) {
+ 	})
+ 
+@@ -2331,9 +2397,9 @@ func TestGetGroupsByNames(t *testing.T) {
+ 	t.Run("without license", func(t *testing.T) {
+ 		th.App.Srv().SetLicense(nil)
  		groups, resp, err := th.SystemAdminClient.GetGroupsByNames(context.Background(), []string{*groupName})
 -		require.Error(t, err)
 -		CheckNotImplementedStatus(t, resp)
@@ -238,12 +313,20 @@ index 2d2dc486..f064136c 100644
 +		CheckOKStatus(t, resp)
 +		assert.Empty(t, groups)
  	})
-@@ -2535,3 +2602,3 @@ func TestGetGroupMembers(t *testing.T) {
+ 
+ 	th.App.Srv().SetLicense(model.NewTestLicenseSKU(model.LicenseShortSkuProfessional))
+@@ -2582,7 +2648,7 @@ func TestGetGroupMembers(t *testing.T) {
+ 	t.Run("Requires ldap license", func(t *testing.T) {
+ 		members, response, err := th.SystemAdminClient.GetGroupMembers(context.Background(), group.Id)
  		assert.Error(t, err)
 -		CheckNotImplementedStatus(t, response)
 +		CheckForbiddenStatus(t, response)
  		assert.Nil(t, members)
-@@ -3737 +3804,83 @@ func TestLinkGroupTeam_AutoAddOnlyAddsGroupMembers(t *testing.T) {
+ 	})
+ 
+@@ -4978,3 +5044,85 @@ func TestGetGroups_ChannelQueryPermissions(t *testing.T) {
+ 		})
+ 	}
  }
 +
 +func TestGetGroupsByNamesWithoutLicenseCustomOnly(t *testing.T) {
@@ -328,17 +411,23 @@ index 2d2dc486..f064136c 100644
 +	})
 +}
 diff --git a/server/channels/app/notification.go b/server/channels/app/notification.go
-index 45523895..fd6d9fab 100644
+index 00debd55..3abc0fe3 100644
 --- a/server/channels/app/notification.go
 +++ b/server/channels/app/notification.go
-@@ -1506,3 +1506,5 @@ func (a *App) allowChannelMentions(rctx request.CTX, post *model.Post, numProfil
+@@ -1517,7 +1517,9 @@ func (a *App) allowChannelMentions(rctx request.CTX, post *model.Post, numProfil
+ 
+ // allowGroupMentions returns whether or not the group mentions are allowed for the given post.
  func (a *App) allowGroupMentions(rctx request.CTX, post *model.Post) bool {
 -	if !model.MinimumProfessionalLicense(a.Srv().License()) {
 +	// With no licence and custom groups switched off there is no group that could be referenced,
 +	// so skip the permission lookup and the group queries behind it.
 +	if !model.SafeDereference(a.Config().ServiceSettings.EnableCustomGroups) && !model.MinimumProfessionalLicense(a.Srv().License()) {
  		return false
-@@ -1521,2 +1523,19 @@ func (a *App) allowGroupMentions(rctx request.CTX, post *model.Post) bool {
+ 	}
+ 
+@@ -1532,6 +1534,23 @@ func (a *App) allowGroupMentions(rctx request.CTX, post *model.Post) bool {
+ 	return true
+ }
  
 +// GroupSourceAllowedForReference returns whether groups from the given source may be referenced on
 +// this server. Custom groups are plain database rows and need no license; every synced source does,
@@ -358,44 +447,69 @@ index 45523895..fd6d9fab 100644
 +}
 +
  // getGroupsAllowedForReferenceInChannel returns a map of groups allowed for reference in a given channel and team.
-@@ -1538,3 +1557,3 @@ func (a *App) getGroupsAllowedForReferenceInChannel(channel *model.Channel, team
+ func (a *App) getGroupsAllowedForReferenceInChannel(channel *model.Channel, team *model.Team) (map[string]*model.Group, error) {
+ 	var err error
+@@ -1549,7 +1568,7 @@ func (a *App) getGroupsAllowedForReferenceInChannel(channel *model.Channel, team
+ 			return nil, errors.Wrap(err, "unable to get groups")
+ 		}
  		for _, group := range groups {
 -			if group.Group.Name != nil {
 +			if group.Group.Name != nil && a.GroupSourceAllowedForReference(group.Group.Source) {
  				groupsMap[group.Id] = &group.Group
-@@ -1550,3 +1569,3 @@ func (a *App) getGroupsAllowedForReferenceInChannel(channel *model.Channel, team
+ 			}
+ 		}
+@@ -1561,7 +1580,7 @@ func (a *App) getGroupsAllowedForReferenceInChannel(channel *model.Channel, team
+ 			return nil, errors.Wrap(err, "unable to get custom groups")
+ 		}
  		for _, group := range customgroups {
 -			if group.Name != nil {
 +			if group.Name != nil && a.GroupSourceAllowedForReference(group.Source) {
  				groupsMap[group.Id] = group
-@@ -1562,3 +1581,3 @@ func (a *App) getGroupsAllowedForReferenceInChannel(channel *model.Channel, team
+ 			}
+ 		}
+@@ -1573,7 +1592,7 @@ func (a *App) getGroupsAllowedForReferenceInChannel(channel *model.Channel, team
+ 		return nil, errors.Wrap(err, "unable to get groups")
+ 	}
  	for _, group := range groups {
 -		if group.Name != nil {
 +		if group.Name != nil && a.GroupSourceAllowedForReference(group.Source) {
  			groupsMap[group.Id] = group
+ 		}
+ 	}
 diff --git a/server/channels/app/notification_test.go b/server/channels/app/notification_test.go
 index 2ce5de55..3c534ea2 100644
 --- a/server/channels/app/notification_test.go
 +++ b/server/channels/app/notification_test.go
-@@ -1809,3 +1809,3 @@ func TestAllowGroupMentions(t *testing.T) {
+@@ -1807,13 +1807,13 @@ func TestAllowGroupMentions(t *testing.T) {
+ 
+ 	post := &model.Post{ChannelId: th.BasicChannel.Id, UserId: th.BasicUser.Id}
  
 -	t.Run("should return false without the correct license sku short name", func(t *testing.T) {
 +	t.Run("should not depend on the license", func(t *testing.T) {
  		tests := map[string]struct {
-@@ -1814,4 +1814,4 @@ func TestAllowGroupMentions(t *testing.T) {
+ 			license *model.License
+ 			want    bool
  		}{
 -			"no license":                        {nil, false},
 -			"license with wrong SKU short name": {getLicWithSkuShortName("foobar"), false},
 +			"no license":                        {nil, true},
 +			"license with wrong SKU short name": {getLicWithSkuShortName("foobar"), true},
  			"'professional' license":            {getLicWithSkuShortName(model.LicenseShortSkuProfessional), true},
-@@ -2965,2 +2965,5 @@ func TestGetGroupsAllowedForReferenceInChannel(t *testing.T) {
+ 			"'enterprise' license":              {getLicWithSkuShortName(model.LicenseShortSkuEnterprise), true},
+ 		}
+@@ -2963,6 +2963,9 @@ func TestInsertGroupMentions(t *testing.T) {
+ func TestGetGroupsAllowedForReferenceInChannel(t *testing.T) {
+ 	mainHelper.Parallel(t)
  	th := Setup(t).InitBasic(t)
 +	// This fixture includes LDAP groups; verify the licensed path separately
 +	// from TestGroupReferenceUnlicensedCustomOnly.
 +	th.App.Srv().SetLicense(model.NewTestLicenseSKU(model.LicenseShortSkuProfessional))
  
-@@ -3902 +3905,65 @@ func TestShouldAckWebsocketNotification(t *testing.T) {
+ 	var err *model.AppError
+ 
+@@ -3900,3 +3903,67 @@ func TestShouldAckWebsocketNotification(t *testing.T) {
+ 		assert.True(t, shouldAckWebsocketNotification(model.ChannelTypeGroup, model.UserNotifyNone, model.ChannelNotifyMention))
+ 	})
  }
 +
 +func TestGroupReferenceUnlicensedCustomOnly(t *testing.T) {
@@ -462,28 +576,38 @@ index 2ce5de55..3c534ea2 100644
 +	require.True(t, th.App.allowGroupMentions(th.Context, post), "a Professional licence keeps the original behaviour")
 +}
 diff --git a/server/channels/app/post.go b/server/channels/app/post.go
-index 9a1191d6..711771bb 100644
+index a00fb6f1..af18241d 100644
 --- a/server/channels/app/post.go
 +++ b/server/channels/app/post.go
-@@ -679,3 +679,3 @@ func (a *App) FillInPostProps(rctx request.CTX, post *model.Post, channel *model
+@@ -734,7 +734,7 @@ func (a *App) FillInPostProps(rctx request.CTX, post *model.Post, channel *model
+ 
+ 	matched := atMentionPattern.MatchString(post.Message)
  	shouldAddProp := false
 -	if a.Srv().License() != nil && *a.Srv().License().Features.LDAPGroups && matched {
 +	if (model.SafeDereference(a.Config().ServiceSettings.EnableCustomGroups) || (a.Srv().License() != nil && a.Srv().License().Features != nil && model.SafeDereference(a.Srv().License().Features.LDAPGroups))) && matched {
  		hasPermission, _ := a.HasPermissionToChannel(rctx, post.UserId, post.ChannelId, model.PermissionUseGroupMentions)
+ 		shouldAddProp = !hasPermission
+ 	}
 diff --git a/server/channels/app/slashcommands/command_invite.go b/server/channels/app/slashcommands/command_invite.go
-index 30d88432..06004ac1 100644
+index f4224c01..84cbc2ec 100644
 --- a/server/channels/app/slashcommands/command_invite.go
 +++ b/server/channels/app/slashcommands/command_invite.go
-@@ -194,3 +194,3 @@ func (i *InviteProvider) getUsersFromMentionName(a *app.App, mentionName string)
+@@ -192,7 +192,7 @@ func (i *InviteProvider) getUsersFromMentionName(a *app.App, mentionName string)
+ 	}
+ 
  	group, appErr := a.GetGroupByName(mentionName, model.GroupSearchOpts{FilterAllowReference: true})
 -	if appErr != nil || group == nil {
 +	if appErr != nil || group == nil || !a.GroupSourceAllowedForReference(group.Source) {
  		return nil, nil
+ 	}
+ 
 diff --git a/server/channels/app/slashcommands/command_invite_test.go b/server/channels/app/slashcommands/command_invite_test.go
 index 356065c6..491cc68f 100644
 --- a/server/channels/app/slashcommands/command_invite_test.go
 +++ b/server/channels/app/slashcommands/command_invite_test.go
-@@ -341 +341,31 @@ func TestUserGroups(t *testing.T) {
+@@ -339,3 +339,33 @@ func TestUserGroups(t *testing.T) {
+ 		})
+ 	}
  }
 +
 +func TestInviteGroupSourceWithoutLicense(t *testing.T) {
@@ -516,39 +640,57 @@ index 356065c6..491cc68f 100644
 +	require.Len(t, users, 1)
 +}
 diff --git a/server/channels/store/sqlstore/group_store.go b/server/channels/store/sqlstore/group_store.go
-index ebf692f9..02701397 100644
+index ea550aff..d39c6095 100644
 --- a/server/channels/store/sqlstore/group_store.go
 +++ b/server/channels/store/sqlstore/group_store.go
-@@ -316,2 +316,6 @@ func (s *SqlGroupStore) GetByNames(names []string, opts model.GroupSearchOpts) (
+@@ -315,6 +315,10 @@ func (s *SqlGroupStore) GetByNames(names []string, opts model.GroupSearchOpts) (
+ 		query = query.Where("AllowReference = true")
+ 	}
  
 +	if opts.Source != "" {
 +		query = query.Where(sq.Eq{"Source": opts.Source})
 +	}
 +
  	if err := s.GetReplica().SelectBuilder(&groups, query); err != nil {
+ 		return nil, errors.Wrap(err, "failed to find Groups by names")
+ 	}
 diff --git a/server/config/client.go b/server/config/client.go
-index d977af27..228fcec0 100644
+index 00c5b290..9e982be5 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -147,3 +147,3 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -186,7 +186,7 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+ 	props["IsDefaultMarketplace"] = strconv.FormatBool(*c.PluginSettings.MarketplaceURL == model.PluginSettingsDefaultMarketplaceURL)
+ 	props["ExperimentalSharedChannels"] = "false"
  	props["CollapsedThreads"] = *c.ServiceSettings.CollapsedThreads
 -	props["EnableCustomGroups"] = "false"
 +	props["EnableCustomGroups"] = strconv.FormatBool(*c.ServiceSettings.EnableCustomGroups)
  	props["PostPriority"] = strconv.FormatBool(*c.ServiceSettings.PostPriority)
-@@ -238,3 +238,2 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+ 	props["PostAcknowledgements"] = "true"
+ 	props["AllowPersistentNotifications"] = strconv.FormatBool(*c.ServiceSettings.AllowPersistentNotifications)
+@@ -278,7 +278,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+ 		}
+ 
  		if model.MinimumProfessionalLicense(license) {
 -			props["EnableCustomGroups"] = strconv.FormatBool(*c.ServiceSettings.EnableCustomGroups)
  			props["PostAcknowledgements"] = "true"
+ 		}
+ 
 diff --git a/server/config/client_test.go b/server/config/client_test.go
-index fa55d0d6..324f82a8 100644
+index dc28f64c..94f804d8 100644
 --- a/server/config/client_test.go
 +++ b/server/config/client_test.go
-@@ -210,3 +210,3 @@ func TestGetClientConfig(t *testing.T) {
+@@ -228,7 +228,7 @@ func TestGetClientConfig(t *testing.T) {
+ 				SkuShortName: "other",
+ 			},
  			map[string]string{
 -				"EnableCustomGroups": "false",
 +				"EnableCustomGroups": "true",
  			},
-@@ -877,2 +877,17 @@ func TestGetClientConfig(t *testing.T) {
+ 			nil,
+ 		},
+@@ -843,6 +843,21 @@ func TestGetClientConfig(t *testing.T) {
+ 	}
+ }
  
 +func TestGetClientConfigEnableCustomGroupsWithoutLicense(t *testing.T) {
 +	t.Parallel()
@@ -566,11 +708,15 @@ index fa55d0d6..324f82a8 100644
 +}
 +
  func TestGenerateClientConfigLockProfileFieldsForEmailUsers(t *testing.T) {
+ 	for name, testCase := range map[string]struct {
+ 		license  *model.License
 diff --git a/server/i18n/en.json b/server/i18n/en.json
-index b5af05dd..97b61605 100644
+index 4aefce6e..03d24584 100644
 --- a/server/i18n/en.json
 +++ b/server/i18n/en.json
-@@ -2692,7 +2692,2 @@
+@@ -2715,11 +2715,6 @@
+     "translation": "custom groups feature is disabled",
+     "description": "Lowercase API error when custom user groups are disabled on the server."
    },
 -  {
 -    "id": "api.custom_groups.license_error",
@@ -578,26 +724,38 @@ index b5af05dd..97b61605 100644
 -    "description": "Lowercase API error when the server license does not include custom user groups."
 -  },
    {
+     "id": "api.custom_groups.must_be_referenceable",
+     "translation": "allow_reference must be 'true' for custom groups",
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 8d94358b..0b09ccf7 100644
+index bfb94a84..64f56d25 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -3165,5 +3165,2 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -3215,9 +3215,6 @@ const AdminDefinition: AdminDefinitionType = {
+                             label: defineMessage({id: 'admin.team.customUserGroupsTitle', defaultMessage: 'Enable Custom User Groups: '}),
+                             help_text: defineMessage({id: 'admin.team.customUserGroupsDescription', defaultMessage: 'When true, users with appropriate permissions can create custom user groups and enables at-mentions for those groups.'}),
                              isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.SITE.USERS_AND_TEAMS)),
 -                            isHidden: it.not(it.any(
 -                                it.minLicenseTier(LicenseSkus.Professional),
 -                            )),
                          },
+                         {
+                             type: 'text',
 diff --git a/webapp/channels/src/components/advanced_text_editor/wysiwyg_editor/wysiwyg_suggestion_list.test.tsx b/webapp/channels/src/components/advanced_text_editor/wysiwyg_editor/wysiwyg_suggestion_list.test.tsx
 index 8b34e5b9..c0503c75 100644
 --- a/webapp/channels/src/components/advanced_text_editor/wysiwyg_editor/wysiwyg_suggestion_list.test.tsx
 +++ b/webapp/channels/src/components/advanced_text_editor/wysiwyg_editor/wysiwyg_suggestion_list.test.tsx
-@@ -13,3 +13,3 @@ import {renderWithContext} from 'tests/react_testing_utils';
+@@ -11,7 +11,7 @@ import React from 'react';
+ import {renderWithContext} from 'tests/react_testing_utils';
+ 
  import WysiwygMention from './wysiwyg_mention';
 -import WysiwygSuggestionList from './wysiwyg_suggestion_list';
 +import WysiwygSuggestionList, {shouldAutocompleteGroups} from './wysiwyg_suggestion_list';
  
-@@ -382 +382,14 @@ describe('WysiwygSuggestionList', () => {
+ const EXECUTE_CURRENT_COMMAND_ITEM_ID = '_execute_current_command';
+ const OPEN_COMMAND_IN_MODAL_ITEM_ID = '_open_command_in_modal';
+@@ -380,3 +380,16 @@ describe('WysiwygSuggestionList', () => {
+         });
+     });
  });
 +
 +
@@ -616,29 +774,43 @@ diff --git a/webapp/channels/src/components/advanced_text_editor/wysiwyg_editor/
 index b0bdf0fb..763f162b 100644
 --- a/webapp/channels/src/components/advanced_text_editor/wysiwyg_editor/wysiwyg_suggestion_list.tsx
 +++ b/webapp/channels/src/components/advanced_text_editor/wysiwyg_editor/wysiwyg_suggestion_list.tsx
-@@ -17,2 +17,3 @@ import {getConfig, getLicense} from 'mattermost-redux/selectors/entities/general
+@@ -15,6 +15,7 @@ import Permissions from 'mattermost-redux/constants/permissions';
+ import {getDefaultAgent} from 'mattermost-redux/selectors/entities/agents';
+ import {getConfig, getLicense} from 'mattermost-redux/selectors/entities/general';
  import {getAssociatedGroupsForReference} from 'mattermost-redux/selectors/entities/groups';
 +import {isCustomGroupsEnabled} from 'mattermost-redux/selectors/entities/preferences';
  import {makeGetProfilesForThread} from 'mattermost-redux/selectors/entities/posts';
-@@ -45,2 +46,6 @@ const OPEN_COMMAND_IN_MODAL_ITEM_ID = Constants.Integrations.OPEN_COMMAND_IN_MOD
+ import {haveIChannelPermission} from 'mattermost-redux/selectors/entities/roles';
+ import {getCurrentTeamId} from 'mattermost-redux/selectors/entities/teams';
+@@ -43,6 +44,10 @@ import {parseMentionTerm} from './wysiwyg_mention';
+ const EXECUTE_CURRENT_COMMAND_ITEM_ID = Constants.Integrations.EXECUTE_CURRENT_COMMAND_ITEM_ID;
+ const OPEN_COMMAND_IN_MODAL_ITEM_ID = Constants.Integrations.OPEN_COMMAND_IN_MODAL_ITEM_ID;
  
 +export function shouldAutocompleteGroups(licensed: boolean, ldap: boolean, custom: boolean, permitted: boolean): boolean {
 +    return permitted && ((licensed && ldap) || custom);
 +}
 +
  interface Props {
-@@ -156,5 +161,4 @@ const WysiwygSuggestionList = ({editor, channelId, rootId, onSubmit}: Props) =>
+     editor: Editor | null;
+     channelId: string;
+@@ -154,9 +159,8 @@ const WysiwygSuggestionList = ({editor, channelId, rootId, onSubmit}: Props) =>
+     const config = useSelector(getConfig);
+     const defaultAgent = useSelector(getDefaultAgent);
  
 -    const useGroupMentions = license?.IsLicensed === 'true' && license?.LDAPGroups === 'true';
      const autocompleteGroups = useSelector((state: GlobalState) => {
 -        if (useGroupMentions && haveIChannelPermission(state, currentTeamId, channelId, Permissions.USE_GROUP_MENTIONS)) {
 +        if (shouldAutocompleteGroups(license?.IsLicensed === 'true', license?.LDAPGroups === 'true', isCustomGroupsEnabled(state), haveIChannelPermission(state, currentTeamId, channelId, Permissions.USE_GROUP_MENTIONS))) {
              return getAssociatedGroupsForReference(state, currentTeamId, channelId);
+         }
+         return null;
 diff --git a/webapp/channels/src/components/global_header/left_controls/switch_product_menu/switch_product_user_groups_menuitem.test.tsx b/webapp/channels/src/components/global_header/left_controls/switch_product_menu/switch_product_user_groups_menuitem.test.tsx
 index a532f57c..999c0c13 100644
 --- a/webapp/channels/src/components/global_header/left_controls/switch_product_menu/switch_product_user_groups_menuitem.test.tsx
 +++ b/webapp/channels/src/components/global_header/left_controls/switch_product_menu/switch_product_user_groups_menuitem.test.tsx
-@@ -276,2 +276,32 @@ describe('ProductSwitcherUserGroupsMenuItem', () => {
+@@ -274,4 +274,34 @@ describe('ProductSwitcherUserGroupsMenuItem', () => {
+         expect(screen.getByText('User Groups')).toBeInTheDocument();
+         expect(container.querySelector('.RestrictedIndicator__icon-tooltip-container')).not.toBeInTheDocument();
      });
 +
 +    test('should enable menu item for unlicensed self-hosted when custom groups are enabled', () => {
@@ -672,10 +844,12 @@ index a532f57c..999c0c13 100644
 +    });
  });
 diff --git a/webapp/channels/src/components/global_header/left_controls/switch_product_menu/switch_product_user_groups_menuitem.tsx b/webapp/channels/src/components/global_header/left_controls/switch_product_menu/switch_product_user_groups_menuitem.tsx
-index 088df6ff..515dff6a 100644
+index b3611746..6fb5443f 100644
 --- a/webapp/channels/src/components/global_header/left_controls/switch_product_menu/switch_product_user_groups_menuitem.tsx
 +++ b/webapp/channels/src/components/global_header/left_controls/switch_product_menu/switch_product_user_groups_menuitem.tsx
-@@ -38,3 +38,6 @@ export default function ProductSwitcherUserGroupsMenuItem(props: Props) {
+@@ -33,14 +33,15 @@ export default function ProductSwitcherUserGroupsMenuItem(props: Props) {
+ 
+     const isCloudFreeTrial = props.isCloudLicensed && props.isFreeTrialSubscription;
  
 -    const isSelfHostedStarter = props.isEnterpriseReady && (license.IsLicensed === 'false');
 +    const isCustomUserGroupsEnabled = useSelector(isCustomGroupsEnabled);
@@ -683,16 +857,22 @@ index 088df6ff..515dff6a 100644
 +    // Custom groups work without a licence on self-hosted servers, so only the setting gates them there.
 +    const isSelfHostedStarter = props.isEnterpriseReady && (license.IsLicensed === 'false') && !isCustomUserGroupsEnabled;
      const isSelfHostedFreeTrial = license.IsTrial === 'true';
-@@ -44,4 +47,2 @@ export default function ProductSwitcherUserGroupsMenuItem(props: Props) {
+ 
+     const isStarterFree = isSelfHostedStarter;
+     const isFreeTrial = isCloudFreeTrial || isSelfHostedFreeTrial;
  
 -    const isCustomUserGroupsEnabled = useSelector(isCustomGroupsEnabled);
 -
      const isMenuItemVisible = isCustomUserGroupsEnabled || isStarterFree || isFreeTrial;
+ 
+     const handleClick = () => {
 diff --git a/webapp/channels/src/components/team_controller/actions/index.test.ts b/webapp/channels/src/components/team_controller/actions/index.test.ts
-index 5b2b1899..40e2437a 100644
+index 5b2b1899..e4a517bc 100644
 --- a/webapp/channels/src/components/team_controller/actions/index.test.ts
 +++ b/webapp/channels/src/components/team_controller/actions/index.test.ts
-@@ -3,7 +3,9 @@
+@@ -1,11 +1,13 @@
+ // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+ // See LICENSE.txt for license information.
  
 +import * as groupsActions from 'mattermost-redux/actions/groups';
  import * as teamsActions from 'mattermost-redux/actions/teams';
@@ -703,7 +883,11 @@ index 5b2b1899..40e2437a 100644
 -import {joinTeam} from 'components/team_controller/actions';
 +import {initializeTeam, joinTeam} from 'components/team_controller/actions';
  
-@@ -35,2 +37,39 @@ describe('components/team_controller/actions', () => {
+ import mockStore from 'tests/test_store';
+ import {TestHelper} from 'utils/test_helper';
+@@ -33,6 +35,43 @@ describe('components/team_controller/actions', () => {
+         },
+     };
  
 +    describe('initializeTeam', () => {
 +        const stateWith = (license: Record<string, string>, config: Record<string, string>) => ({
@@ -715,8 +899,8 @@ index 5b2b1899..40e2437a 100644
 +        });
 +
 +        beforeEach(() => {
-+            jest.spyOn(statusActions, 'addVisibleUsersInCurrentChannelAndSelfToStatusPoll').mockImplementation(() => () => Promise.resolve({data: true}));
-+            jest.spyOn(teamsActions, 'selectTeam').mockImplementation(() => () => Promise.resolve({data: true}));
++            jest.spyOn(statusActions, 'addVisibleUsersInCurrentChannelAndSelfToStatusPoll').mockImplementation((() => () => Promise.resolve({data: true})) as unknown as typeof statusActions.addVisibleUsersInCurrentChannelAndSelfToStatusPoll);
++            jest.spyOn(teamsActions, 'selectTeam').mockImplementation((() => () => Promise.resolve({data: true})) as unknown as typeof teamsActions.selectTeam);
 +            jest.spyOn(groupsActions, 'getGroups').mockImplementation(() => () => Promise.resolve({data: []}));
 +            jest.spyOn(groupsActions, 'getGroupsByUserIdPaginated').mockImplementation(() => () => Promise.resolve({data: []}));
 +        });
@@ -743,11 +927,15 @@ index 5b2b1899..40e2437a 100644
 +    });
 +
      describe('joinTeam', () => {
+         test('should not allow joining a deleted team', async () => {
+             const getTeamByNameFn = () => () => Promise.resolve({data: {...testTeam, delete_at: 154545}});
 diff --git a/webapp/channels/src/components/team_controller/actions/index.ts b/webapp/channels/src/components/team_controller/actions/index.ts
 index f7591ca6..a8acc26a 100644
 --- a/webapp/channels/src/components/team_controller/actions/index.ts
 +++ b/webapp/channels/src/components/team_controller/actions/index.ts
-@@ -39,5 +39,4 @@ export function initializeTeam(team: Team): ActionFuncAsync<Team> {
+@@ -37,9 +37,8 @@ export function initializeTeam(team: Team): ActionFuncAsync<Team> {
+ 
+         const license = getLicense(state);
          const customGroupEnabled = isCustomGroupsEnabled(state);
 -        if (license &&
 -            license.IsLicensed === 'true' &&
@@ -755,13 +943,19 @@ index f7591ca6..a8acc26a 100644
 +        const isLDAPGroupsLicensed = license?.IsLicensed === 'true' && license?.LDAPGroups === 'true';
 +        if (isLDAPGroupsLicensed || customGroupEnabled) {
              const groupsParams: GetGroupsParams = {
-@@ -59,3 +58,3 @@ export function initializeTeam(team: Team): ActionFuncAsync<Team> {
+                 filter_allow_reference: false,
+                 page: 0,
+@@ -57,11 +56,11 @@ export function initializeTeam(team: Team): ActionFuncAsync<Team> {
+                 dispatch(getGroupsByUserIdPaginated(myGroupsParams));
+             }
  
 -            if (license.LDAPGroups === 'true') {
 +            if (isLDAPGroupsLicensed) {
                  dispatch(getAllGroupsAssociatedToChannelsInTeam(team.id, true));
-@@ -63,3 +62,3 @@ export function initializeTeam(team: Team): ActionFuncAsync<Team> {
+             }
  
 -            if (team.group_constrained && license.LDAPGroups === 'true') {
 +            if (team.group_constrained && isLDAPGroupsLicensed) {
                  dispatch(getAllGroupsAssociatedToTeam(team.id, true));
+             } else {
+                 dispatch(getGroups(groupsParams));

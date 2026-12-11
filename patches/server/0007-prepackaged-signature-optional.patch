@@ -1,8 +1,8 @@
 diff --git a/server/channels/app/plugin.go b/server/channels/app/plugin.go
-index 2bda094d..02560a5b 100644
+index 99a5be5d..b82ffb53 100644
 --- a/server/channels/app/plugin.go
 +++ b/server/channels/app/plugin.go
-@@ -1192,24 +1192,32 @@ func (ch *Channels) persistTransitionallyPrepackagedPlugins() {
+@@ -1208,24 +1208,32 @@ func (ch *Channels) persistTransitionallyPrepackagedPlugins() {
  
  // buildPrepackagedPlugin builds a PrepackagedPlugin from the plugin at the given path, additionally returning the directory in which it was extracted.
  func (ch *Channels) buildPrepackagedPlugin(logger *mlog.Logger, pluginPath *pluginSignaturePath, pluginFile io.ReadSeeker, tmpDir string) (*plugin.PrepackagedPlugin, string, error) {

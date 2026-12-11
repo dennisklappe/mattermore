@@ -1,8 +1,10 @@
 diff --git a/server/channels/api4/channel_bookmark.go b/server/channels/api4/channel_bookmark.go
-index 3dcc6dad..5955d983 100644
+index 11e63429..b2842884 100644
 --- a/server/channels/api4/channel_bookmark.go
 +++ b/server/channels/api4/channel_bookmark.go
-@@ -56,7 +56,2 @@ func (api *API) InitChannelBookmarks() {
+@@ -68,11 +68,6 @@ func (api *API) InitChannelBookmarks() {
+ }
+ 
  func createChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
 -	if c.App.Channels().License() == nil {
 -		c.Err = model.NewAppError("createChannelBookmark", "api.channel.bookmark.channel_bookmark.license.error", nil, "", http.StatusNotImplemented)
@@ -10,7 +12,11 @@ index 3dcc6dad..5955d983 100644
 -	}
 -
  	connectionID := r.Header.Get(model.ConnectionId)
-@@ -152,7 +147,2 @@ func createChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
+ 
+ 	c.RequireChannelId()
+@@ -164,11 +159,6 @@ func createChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
+ }
+ 
  func updateChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
 -	if c.App.Channels().License() == nil {
 -		c.Err = model.NewAppError("updateChannelBookmark", "api.channel.bookmark.channel_bookmark.license.error", nil, "", http.StatusNotImplemented)
@@ -18,7 +24,11 @@ index 3dcc6dad..5955d983 100644
 -	}
 -
  	connectionID := r.Header.Get(model.ConnectionId)
-@@ -275,7 +265,2 @@ func updateChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
+ 
+ 	c.RequireChannelId()
+@@ -287,11 +277,6 @@ func updateChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
+ }
+ 
  func updateChannelBookmarkSortOrder(c *Context, w http.ResponseWriter, r *http.Request) {
 -	if c.App.Channels().License() == nil {
 -		c.Err = model.NewAppError("updateChannelBookmarkSortOrder", "api.channel.bookmark.channel_bookmark.license.error", nil, "", http.StatusNotImplemented)
@@ -26,7 +36,11 @@ index 3dcc6dad..5955d983 100644
 -	}
 -
  	connectionID := r.Header.Get(model.ConnectionId)
-@@ -381,7 +366,2 @@ func updateChannelBookmarkSortOrder(c *Context, w http.ResponseWriter, r *http.R
+ 
+ 	c.RequireChannelId()
+@@ -398,11 +383,6 @@ func updateChannelBookmarkSortOrder(c *Context, w http.ResponseWriter, r *http.R
+ }
+ 
  func deleteChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
 -	if c.App.Channels().License() == nil {
 -		c.Err = model.NewAppError("deleteChannelBookmark", "api.channel.bookmark.channel_bookmark.license.error", nil, "", http.StatusNotImplemented)
@@ -34,7 +48,11 @@ index 3dcc6dad..5955d983 100644
 -	}
 -
  	connectionID := r.Header.Get(model.ConnectionId)
-@@ -487,7 +467,2 @@ func deleteChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
+ 
+ 	c.RequireChannelId()
+@@ -504,11 +484,6 @@ func deleteChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
+ }
+ 
  func listChannelBookmarksForChannel(c *Context, w http.ResponseWriter, r *http.Request) {
 -	if c.App.Channels().License() == nil {
 -		c.Err = model.NewAppError("listChannelBookmarksForChannel", "api.channel.bookmark.channel_bookmark.license.error", nil, "", http.StatusNotImplemented)
@@ -42,11 +60,15 @@ index 3dcc6dad..5955d983 100644
 -	}
 -
  	c.RequireChannelId()
+ 	if c.Err != nil {
+ 		return
 diff --git a/server/channels/api4/channel_bookmark_test.go b/server/channels/api4/channel_bookmark_test.go
-index 39d6dcdd..b9b421d1 100644
+index 7458ee24..fc8e27b7 100644
 --- a/server/channels/api4/channel_bookmark_test.go
 +++ b/server/channels/api4/channel_bookmark_test.go
-@@ -25,15 +25,2 @@ func TestCreateChannelBookmark(t *testing.T) {
+@@ -29,19 +29,6 @@ func TestCreateChannelBookmark(t *testing.T) {
+ 	err := th.App.SetPhase2PermissionsMigrationStatus(true)
+ 	require.NoError(t, err)
  
 -	t.Run("should not work without a license", func(t *testing.T) {
 -		channelBookmark := &model.ChannelBookmark{
@@ -62,7 +84,11 @@ index 39d6dcdd..b9b421d1 100644
 -	})
 -
  	// enable guest accounts and add the license
-@@ -286,7 +273,2 @@ func TestEditChannelBookmark(t *testing.T) {
+ 	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.GuestAccountsSettings.Enable = true })
+ 	th.App.Srv().SetLicense(model.NewTestLicense())
+@@ -290,11 +277,6 @@ func TestEditChannelBookmark(t *testing.T) {
+ 	err := th.App.SetPhase2PermissionsMigrationStatus(true)
+ 	require.NoError(t, err)
  
 -	t.Run("should not work without a license", func(t *testing.T) {
 -		_, _, err := th.Client.UpdateChannelBookmark(context.Background(), th.BasicChannel.Id, model.NewId(), &model.ChannelBookmarkPatch{})
@@ -70,7 +96,11 @@ index 39d6dcdd..b9b421d1 100644
 -	})
 -
  	// enable guest accounts and add the license
-@@ -718,7 +700,2 @@ func TestUpdateChannelBookmarkSortOrder(t *testing.T) {
+ 	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.GuestAccountsSettings.Enable = true })
+ 	th.App.Srv().SetLicense(model.NewTestLicense())
+@@ -722,11 +704,6 @@ func TestUpdateChannelBookmarkSortOrder(t *testing.T) {
+ 	_ = createBookmark("three", th.BasicPrivateChannel.Id)
+ 	privateBookmark4 := createBookmark("four", th.BasicPrivateChannel.Id)
  
 -	t.Run("should not work without a license", func(t *testing.T) {
 -		_, _, err := th.Client.UpdateChannelBookmarkSortOrder(context.Background(), th.BasicChannel.Id, model.NewId(), 1)
@@ -78,7 +108,11 @@ index 39d6dcdd..b9b421d1 100644
 -	})
 -
  	// enable guest accounts and add the license
-@@ -1104,7 +1081,2 @@ func TestDeleteChannelBookmark(t *testing.T) {
+ 	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.GuestAccountsSettings.Enable = true })
+ 	th.App.Srv().SetLicense(model.NewTestLicense())
+@@ -1108,11 +1085,6 @@ func TestDeleteChannelBookmark(t *testing.T) {
+ 
+ 	th.Context.Session().UserId = th.BasicUser.Id // set the user for the session
  
 -	t.Run("should not work without a license", func(t *testing.T) {
 -		_, _, err := th.Client.DeleteChannelBookmark(context.Background(), th.BasicChannel.Id, model.NewId())
@@ -86,7 +120,11 @@ index 39d6dcdd..b9b421d1 100644
 -	})
 -
  	// enable guest accounts and add the license
-@@ -1474,7 +1446,2 @@ func TestListChannelBookmarksForChannel(t *testing.T) {
+ 	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.GuestAccountsSettings.Enable = true })
+ 	th.App.Srv().SetLicense(model.NewTestLicense())
+@@ -1478,11 +1450,6 @@ func TestListChannelBookmarksForChannel(t *testing.T) {
+ 
+ 	th.Context.Session().UserId = th.BasicUser.Id // set the user for the session
  
 -	t.Run("should not work without a license", func(t *testing.T) {
 -		_, _, err := th.Client.DeleteChannelBookmark(context.Background(), th.BasicChannel.Id, model.NewId())
@@ -94,7 +132,11 @@ index 39d6dcdd..b9b421d1 100644
 -	})
 -
  	// enable guest accounts and add the license
-@@ -2137 +2104,62 @@ func TestChannelBookmarkWriteEndpointsFileInfoABAC(t *testing.T) {
+ 	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.GuestAccountsSettings.Enable = true })
+ 	th.App.Srv().SetLicense(model.NewTestLicense())
+@@ -2645,3 +2612,64 @@ func TestListChannelBookmarksSinceKeepsBookmarkIdentity(t *testing.T) {
+ 		t.Run(tc.name, tc.run)
+ 	}
  }
 +
 +func TestChannelBookmarksWithoutLicense(t *testing.T) {
@@ -158,10 +200,12 @@ index 39d6dcdd..b9b421d1 100644
 +	})
 +}
 diff --git a/server/i18n/en.json b/server/i18n/en.json
-index 97b61605..a6099280 100644
+index 03d24584..75599a6c 100644
 --- a/server/i18n/en.json
 +++ b/server/i18n/en.json
-@@ -381,7 +381,2 @@
+@@ -384,11 +384,6 @@
+     "translation": "Board bookmarks are managed by the boards feature and cannot be created, updated, or deleted through the bookmarks API.",
+     "description": "API error when a client tries to modify a channel bookmark that is auto-managed by the boards feature; 'bookmarks API' refers to the REST endpoints."
    },
 -  {
 -    "id": "api.channel.bookmark.channel_bookmark.license.error",
@@ -169,20 +213,31 @@ index 97b61605..a6099280 100644
 -    "description": "API error when using channel bookmarks (saved links pinned to a channel) without a license that includes them."
 -  },
    {
+     "id": "api.channel.bookmark.create_channel_bookmark.deleted_channel.forbidden.app_error",
+     "translation": "Failed to create the channel bookmark.",
 diff --git a/webapp/channels/src/components/channel_bookmarks/utils.test.ts b/webapp/channels/src/components/channel_bookmarks/utils.test.ts
 index fee8bae3..8c7296fb 100644
 --- a/webapp/channels/src/components/channel_bookmarks/utils.test.ts
 +++ b/webapp/channels/src/components/channel_bookmarks/utils.test.ts
-@@ -4,2 +4,3 @@
+@@ -2,13 +2,14 @@
+ // See LICENSE.txt for license information.
+ 
  import type {ChannelBookmark} from '@mattermost/types/channel_bookmarks';
 +import type {GlobalState} from '@mattermost/types/store';
  
-@@ -10,3 +11,3 @@ import {copyToClipboard} from 'utils/utils';
+ import {getFileDownloadUrl} from 'mattermost-redux/utils/file_utils';
+ 
+ import {shouldOpenInNewTab} from 'utils/url';
+ import {copyToClipboard} from 'utils/utils';
  
 -import {bookmarkHasLinkUrl, copyBookmarkLink, shouldOpenBookmarkInNewTab} from './utils';
 +import {bookmarkHasLinkUrl, copyBookmarkLink, getIsChannelBookmarksEnabled, shouldOpenBookmarkInNewTab} from './utils';
  
-@@ -120 +121,19 @@ describe('copyBookmarkLink', () => {
+ jest.mock('utils/url', () => ({
+     shouldOpenInNewTab: jest.fn(),
+@@ -118,3 +119,21 @@ describe('copyBookmarkLink', () => {
+         expect(getFileDownloadUrl).not.toHaveBeenCalled();
+     });
  });
 +
 +describe('getIsChannelBookmarksEnabled', () => {
@@ -206,12 +261,18 @@ diff --git a/webapp/channels/src/components/channel_bookmarks/utils.ts b/webapp/
 index 29586cb0..fc498801 100644
 --- a/webapp/channels/src/components/channel_bookmarks/utils.ts
 +++ b/webapp/channels/src/components/channel_bookmarks/utils.ts
-@@ -13,3 +13,3 @@ import {getChannelBookmarks} from 'mattermost-redux/selectors/entities/channel_b
+@@ -11,7 +11,7 @@ import type {GlobalState} from '@mattermost/types/store';
+ import {Permissions} from 'mattermost-redux/constants';
+ import {getChannelBookmarks} from 'mattermost-redux/selectors/entities/channel_bookmarks';
  import {getChannel, getMyChannelMember} from 'mattermost-redux/selectors/entities/channels';
 -import {getConfig, getLicense} from 'mattermost-redux/selectors/entities/general';
 +import {getConfig} from 'mattermost-redux/selectors/entities/general';
  import {haveIChannelPermission} from 'mattermost-redux/selectors/entities/roles';
-@@ -119,7 +119,5 @@ export const useCanGetLinkPreviews = () => {
+ import {insertWithoutDuplicates} from 'mattermost-redux/utils/array_utils';
+ import {getFileDownloadUrl} from 'mattermost-redux/utils/file_utils';
+@@ -117,11 +117,9 @@ export const useCanGetLinkPreviews = () => {
+     return useSelector((state: GlobalState) => getConfig(state).EnableLinkPreviews === 'true');
+ };
  
 -export const getIsChannelBookmarksEnabled = (state: GlobalState) => {
 -    const license = getLicense(state);
@@ -222,3 +283,5 @@ index 29586cb0..fc498801 100644
 +// eslint-disable-next-line @typescript-eslint/no-unused-vars
 +export const getIsChannelBookmarksEnabled = (_state: GlobalState) => true;
  
+ export const useChannelBookmarks = (channelId: string) => {
+     const dispatch = useDispatch();

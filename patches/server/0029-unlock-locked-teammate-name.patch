@@ -1,66 +1,18 @@
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 4abda15b..d5c68fa8 100644
+index 7eb1001f..cd044770 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -3038,3 +3038,2 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -3090,7 +3090,6 @@ const AdminDefinition: AdminDefinitionType = {
+                             help_text_values: {
+                                 strong: (msg: string) => <strong>{msg}</strong>,
                              },
 -                            isHidden: it.not(it.licensedForFeature('LockTeammateNameDisplay')),
                              isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.SITE.USERS_AND_TEAMS)),
-diff --git a/webapp/channels/src/components/user_settings/display/index.ts b/webapp/channels/src/components/user_settings/display/index.ts
-index e6122bc0..2edf13b2 100644
---- a/webapp/channels/src/components/user_settings/display/index.ts
-+++ b/webapp/channels/src/components/user_settings/display/index.ts
-@@ -14,3 +14,3 @@ import {patchUser, updateMe} from 'mattermost-redux/actions/users';
- import {General} from 'mattermost-redux/constants';
--import {getConfig, getLicense} from 'mattermost-redux/selectors/entities/general';
-+import {getConfig} from 'mattermost-redux/selectors/entities/general';
- import {
-@@ -48,3 +48,3 @@ export function makeMapStateToProps() {
-         const enableThemeSelection = config.EnableThemeSelection === 'true';
--        const lockTeammateNameDisplay = getLicense(state).LockTeammateNameDisplay === 'true' && config.LockTeammateNameDisplay === 'true';
-+        const lockTeammateNameDisplay = config.LockTeammateNameDisplay === 'true';
-         const configTeammateNameDisplay = config.TeammateNameDisplay as string;
-diff --git a/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/preferences.ts b/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/preferences.ts
-index af47b629..4a13a496 100644
---- a/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/preferences.ts
-+++ b/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/preferences.ts
-@@ -101,5 +101,4 @@ export const getTeammateNameDisplaySetting: (state: GlobalState) => string = cre
-     (state) => getPreferenceObject(state, Preferences.CATEGORY_DISPLAY_SETTINGS, Preferences.NAME_NAME_FORMAT),
--    getLicense,
--    (config, teammateNameDisplayPreference, license) => {
--        const useAdminTeammateNameDisplaySetting = (license && license.LockTeammateNameDisplay === 'true') && config.LockTeammateNameDisplay === 'true';
-+    (config, teammateNameDisplayPreference) => {
-+        const useAdminTeammateNameDisplaySetting = config.LockTeammateNameDisplay === 'true';
-         if (teammateNameDisplayPreference && !useAdminTeammateNameDisplaySetting) {
-diff --git a/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/users.test.ts b/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/users.test.ts
-index 504f37af..67280909 100644
---- a/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/users.test.ts
-+++ b/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/users.test.ts
-@@ -676,3 +676,3 @@ describe('Selectors.Users', () => {
-         });
--        it('Should show full name since license is false', () => {
-+        it('Should show username since LockTeammateNameDisplay is true, even when license is false', () => {
-             const newTestState = {
-@@ -698,6 +698,6 @@ describe('Selectors.Users', () => {
-             } as unknown as GlobalState;
--            expect(Selectors.makeGetDisplayName()(newTestState, testUser1.id)).toEqual('First Last');
--            expect(Selectors.makeDisplayNameGetter()(newTestState, false)(testUser1)).toEqual('First Last');
-+            expect(Selectors.makeGetDisplayName()(newTestState, testUser1.id)).toEqual('username');
-+            expect(Selectors.makeDisplayNameGetter()(newTestState, false)(testUser1)).toEqual('username');
-         });
--        it('Should show full name since license is not available', () => {
-+        it('Should show username since LockTeammateNameDisplay is true, even with no license', () => {
-             const newTestState = {
-@@ -720,4 +720,4 @@ describe('Selectors.Users', () => {
-             } as GlobalState;
--            expect(Selectors.makeGetDisplayName()(newTestState, testUser1.id)).toEqual('First Last');
--            expect(Selectors.makeDisplayNameGetter()(newTestState, false)(testUser1)).toEqual('First Last');
-+            expect(Selectors.makeGetDisplayName()(newTestState, testUser1.id)).toEqual('username');
-+            expect(Selectors.makeDisplayNameGetter()(newTestState, false)(testUser1)).toEqual('username');
-         });
+                         },
+                         {
 diff --git a/webapp/channels/src/components/admin_console/admin_definition_lock_teammate_name.test.tsx b/webapp/channels/src/components/admin_console/admin_definition_lock_teammate_name.test.tsx
 new file mode 100644
-index 00000000..5fd9dd6c
+index 00000000..f97dfba4
 --- /dev/null
 +++ b/webapp/channels/src/components/admin_console/admin_definition_lock_teammate_name.test.tsx
 @@ -0,0 +1,29 @@
@@ -70,7 +22,7 @@ index 00000000..5fd9dd6c
 +import type {AdminConfig, ClientLicense} from '@mattermost/types/config';
 +
 +import AdminDefinition from './admin_definition';
-+import type {AdminDefinitionSetting, AdminDefinitionSubSection, Check} from './types';
++import type {AdminDefinitionSetting, AdminDefinitionSubSection, Check, ConsoleAccess} from './types';
 +
 +const licenses: Record<string, ClientLicense> = {
 +    'no license': {IsLicensed: 'false'} as ClientLicense,
@@ -89,7 +41,83 @@ index 00000000..5fd9dd6c
 +
 +    test.each(Object.keys(licenses))('is visible with %s', (name) => {
 +        const hidden = setting.isHidden;
-+        const result = typeof hidden === 'function' ? (hidden as Extract<Check, (...args: any[]) => boolean>)({} as Partial<AdminConfig>, {}, licenses[name], true, {}) : Boolean(hidden);
++        const result = typeof hidden === 'function' ? (hidden as Extract<Check, (...args: any[]) => boolean>)({} as Partial<AdminConfig>, {}, licenses[name], true, {} as ConsoleAccess) : Boolean(hidden);
 +        expect(result).toBe(false);
 +    });
 +});
+diff --git a/webapp/channels/src/components/user_settings/display/index.ts b/webapp/channels/src/components/user_settings/display/index.ts
+index dfe79525..02879a42 100644
+--- a/webapp/channels/src/components/user_settings/display/index.ts
++++ b/webapp/channels/src/components/user_settings/display/index.ts
+@@ -12,7 +12,7 @@ import {savePreferences} from 'mattermost-redux/actions/preferences';
+ import {autoUpdateTimezone} from 'mattermost-redux/actions/timezone';
+ import {patchUser, updateMe} from 'mattermost-redux/actions/users';
+ import {General} from 'mattermost-redux/constants';
+-import {getConfig, getLicense} from 'mattermost-redux/selectors/entities/general';
++import {getConfig} from 'mattermost-redux/selectors/entities/general';
+ import {
+     get,
+     isCollapsedThreadsAllowed,
+@@ -46,7 +46,7 @@ export function makeMapStateToProps() {
+         const allowCustomThemes = config.AllowCustomThemes === 'true';
+         const enableLinkPreviews = config.EnableLinkPreviews === 'true';
+         const enableThemeSelection = config.EnableThemeSelection === 'true';
+-        const lockTeammateNameDisplay = getLicense(state).LockTeammateNameDisplay === 'true' && config.LockTeammateNameDisplay === 'true';
++        const lockTeammateNameDisplay = config.LockTeammateNameDisplay === 'true';
+         const configTeammateNameDisplay = config.TeammateNameDisplay as string;
+         const emojiPickerEnabled = config.EnableEmojiPicker === 'true';
+         const lastActiveTimeEnabled = config.EnableLastActiveTime === 'true';
+diff --git a/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/preferences.ts b/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/preferences.ts
+index af47b629..4a13a496 100644
+--- a/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/preferences.ts
++++ b/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/preferences.ts
+@@ -99,9 +99,8 @@ export const getTeammateNameDisplaySetting: (state: GlobalState) => string = cre
+     'getTeammateNameDisplaySetting',
+     getConfig,
+     (state) => getPreferenceObject(state, Preferences.CATEGORY_DISPLAY_SETTINGS, Preferences.NAME_NAME_FORMAT),
+-    getLicense,
+-    (config, teammateNameDisplayPreference, license) => {
+-        const useAdminTeammateNameDisplaySetting = (license && license.LockTeammateNameDisplay === 'true') && config.LockTeammateNameDisplay === 'true';
++    (config, teammateNameDisplayPreference) => {
++        const useAdminTeammateNameDisplaySetting = config.LockTeammateNameDisplay === 'true';
+         if (teammateNameDisplayPreference && !useAdminTeammateNameDisplaySetting) {
+             return teammateNameDisplayPreference.value || '';
+         } else if (config.TeammateNameDisplay) {
+diff --git a/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/users.test.ts b/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/users.test.ts
+index 504f37af..67280909 100644
+--- a/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/users.test.ts
++++ b/webapp/channels/src/packages/mattermost-redux/src/selectors/entities/users.test.ts
+@@ -674,7 +674,7 @@ describe('Selectors.Users', () => {
+             expect(Selectors.makeGetDisplayName()(newTestState, testUser1.id)).toEqual('username');
+             expect(Selectors.makeDisplayNameGetter()(newTestState, false)(testUser1)).toEqual('username');
+         });
+-        it('Should show full name since license is false', () => {
++        it('Should show username since LockTeammateNameDisplay is true, even when license is false', () => {
+             const newTestState = {
+                 entities: {
+                     users: {profiles: newProfiles},
+@@ -696,10 +696,10 @@ describe('Selectors.Users', () => {
+                     },
+                 },
+             } as unknown as GlobalState;
+-            expect(Selectors.makeGetDisplayName()(newTestState, testUser1.id)).toEqual('First Last');
+-            expect(Selectors.makeDisplayNameGetter()(newTestState, false)(testUser1)).toEqual('First Last');
++            expect(Selectors.makeGetDisplayName()(newTestState, testUser1.id)).toEqual('username');
++            expect(Selectors.makeDisplayNameGetter()(newTestState, false)(testUser1)).toEqual('username');
+         });
+-        it('Should show full name since license is not available', () => {
++        it('Should show username since LockTeammateNameDisplay is true, even with no license', () => {
+             const newTestState = {
+                 entities: {
+                     users: {profiles: newProfiles},
+@@ -718,8 +718,8 @@ describe('Selectors.Users', () => {
+                     },
+                 },
+             } as GlobalState;
+-            expect(Selectors.makeGetDisplayName()(newTestState, testUser1.id)).toEqual('First Last');
+-            expect(Selectors.makeDisplayNameGetter()(newTestState, false)(testUser1)).toEqual('First Last');
++            expect(Selectors.makeGetDisplayName()(newTestState, testUser1.id)).toEqual('username');
++            expect(Selectors.makeDisplayNameGetter()(newTestState, false)(testUser1)).toEqual('username');
+         });
+         it('Should show Full name since license is not available and lock teammate name display is false', () => {
+             const newTestState = {

@@ -1,8 +1,8 @@
 diff --git a/server/channels/app/post.go b/server/channels/app/post.go
-index 9a1191d..2eb45d8 100644
+index 6d1e987d..a00fb6f1 100644
 --- a/server/channels/app/post.go
 +++ b/server/channels/app/post.go
-@@ -704,10 +704,6 @@ func (a *App) FillInPostProps(rctx request.CTX, post *model.Post, channel *model
+@@ -761,10 +761,6 @@ func (a *App) FillInPostProps(rctx request.CTX, post *model.Post, channel *model
  	}
  
  	if post.Type == model.PostTypeBurnOnRead {
@@ -14,10 +14,10 @@ index 9a1191d..2eb45d8 100644
  			return model.NewAppError("FillInPostProps", "api.post.fill_in_post_props.burn_on_read.config.app_error", nil, "", http.StatusNotImplemented)
  		}
 diff --git a/server/channels/app/post_test.go b/server/channels/app/post_test.go
-index 84b04ed..f7a34fb 100644
+index 4f6f6516..03ba47b7 100644
 --- a/server/channels/app/post_test.go
 +++ b/server/channels/app/post_test.go
-@@ -3981,6 +3981,107 @@ func TestCountMentionsFromPost(t *testing.T) {
+@@ -4129,6 +4129,107 @@ func TestCountMentionsFromPost(t *testing.T) {
  	})
  }
  
@@ -126,10 +126,10 @@ index 84b04ed..f7a34fb 100644
  	mainHelper.Parallel(t)
  	t.Run("should not add disable group highlight to post props for user with group mention permissions", func(t *testing.T) {
 diff --git a/server/config/client.go b/server/config/client.go
-index d977af2..e958936 100644
+index dcb6f5b6..f57afce1 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -152,7 +152,7 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -193,7 +193,7 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  	props["PersistentNotificationMaxCount"] = strconv.FormatInt(int64(*c.ServiceSettings.PersistentNotificationMaxCount), 10)
  	props["PersistentNotificationIntervalMinutes"] = strconv.FormatInt(int64(*c.ServiceSettings.PersistentNotificationIntervalMinutes), 10)
  	props["PersistentNotificationMaxRecipients"] = strconv.FormatInt(int64(*c.ServiceSettings.PersistentNotificationMaxRecipients), 10)
@@ -139,10 +139,10 @@ index d977af2..e958936 100644
  	props["BurnOnReadMaximumTimeToLiveSeconds"] = strconv.Itoa(*c.ServiceSettings.BurnOnReadMaximumTimeToLiveSeconds)
  	props["AllowSyncedDrafts"] = strconv.FormatBool(*c.ServiceSettings.AllowSyncedDrafts)
 diff --git a/server/config/client_test.go b/server/config/client_test.go
-index fa55d0d..351dddd 100644
+index 7c6e0393..a2d8f7b9 100644
 --- a/server/config/client_test.go
 +++ b/server/config/client_test.go
-@@ -13,6 +13,21 @@ import (
+@@ -12,6 +12,21 @@ import (
  	"github.com/mattermost/mattermost/server/public/model"
  )
  
@@ -165,10 +165,10 @@ index fa55d0d..351dddd 100644
  	t.Parallel()
  	testCases := []struct {
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 8d94358..65b5f90 100644
+index 4ad3e20b..bfb94a84 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -91,7 +91,6 @@ import {
+@@ -87,7 +87,6 @@ import {
  } from './feature_discovery/features';
  import AttributeBasedAccessControlFeatureDiscovery from './feature_discovery/features/attribute_based_access_control';
  import AutoTranslationFeatureDiscovery from './feature_discovery/features/auto_translation';
@@ -176,7 +176,7 @@ index 8d94358..65b5f90 100644
  import IntuneMAMSvg from './feature_discovery/features/images/intune_mam_svg';
  import SessionAttributesFeatureDiscovery from './feature_discovery/features/session_attributes';
  import UserAttributesFeatureDiscovery from './feature_discovery/features/user_attributes';
-@@ -3780,18 +3779,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -3832,18 +3831,6 @@ const AdminDefinition: AdminDefinitionType = {
                              key: 'PostSettings.BurnOnRead',
                              title: defineMessage({id: 'admin.posts.sections.burnOnRead.title', defaultMessage: 'Burn-on-Read Messages'}),
                              description: defineMessage({id: 'admin.posts.sections.burnOnRead.description', defaultMessage: 'Controls for messages that delete automatically a certain time after being read.'}),
@@ -196,7 +196,7 @@ index 8d94358..65b5f90 100644
                                  {
                                      type: 'bool',
 diff --git a/webapp/channels/src/components/admin_console/admin_definition_burn_on_read.test.tsx b/webapp/channels/src/components/admin_console/admin_definition_burn_on_read.test.tsx
-index a6b7330..b1ed99a 100644
+index a6b73307..b1ed99a9 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition_burn_on_read.test.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition_burn_on_read.test.tsx
 @@ -3,8 +3,6 @@
@@ -241,7 +241,7 @@ index a6b7330..b1ed99a 100644
  
      test('Burn-on-Read section isHidden should return true when feature flag is disabled', () => {
 diff --git a/webapp/channels/src/selectors/burn_on_read.test.ts b/webapp/channels/src/selectors/burn_on_read.test.ts
-index 6ef5857..dc45043 100644
+index 6ef5857b..dc45043c 100644
 --- a/webapp/channels/src/selectors/burn_on_read.test.ts
 +++ b/webapp/channels/src/selectors/burn_on_read.test.ts
 @@ -46,44 +46,34 @@ describe('selectors/burn_on_read', () => {
@@ -313,7 +313,7 @@ index 6ef5857..dc45043 100644
  
      describe('getBurnOnReadDurationMinutes', () => {
 diff --git a/webapp/channels/src/selectors/burn_on_read.ts b/webapp/channels/src/selectors/burn_on_read.ts
-index 381cf3e..03834ed 100644
+index 381cf3e6..03834ed7 100644
 --- a/webapp/channels/src/selectors/burn_on_read.ts
 +++ b/webapp/channels/src/selectors/burn_on_read.ts
 @@ -1,34 +1,24 @@

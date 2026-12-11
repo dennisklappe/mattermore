@@ -2,14 +2,20 @@ diff --git a/server/channels/api4/report_test.go b/server/channels/api4/report_t
 index 9e171dfb..e3894a7b 100644
 --- a/server/channels/api4/report_test.go
 +++ b/server/channels/api4/report_test.go
-@@ -303,6 +303,2 @@ func TestGetPostsForReporting(t *testing.T) {
+@@ -301,10 +301,6 @@ func TestGetPostsForReporting(t *testing.T) {
+ 	mainHelper.Parallel(t)
+ 	th := Setup(t).InitBasic(t)
  
 -	// Set up Enterprise license for compliance/reporting features
 -	license := model.NewTestLicenseSKU(model.LicenseShortSkuEnterprise)
 -	th.App.Srv().SetLicense(license)
 -
  	// Create test posts with controlled timestamps using App layer
-@@ -325,10 +321,5 @@ func TestGetPostsForReporting(t *testing.T) {
+ 	// Setting CreateAt explicitly allows us to test time-based queries accurately
+ 	// This is a common pattern in API tests (see post_test.go for similar usage)
+@@ -323,14 +319,9 @@ func TestGetPostsForReporting(t *testing.T) {
+ 		testPosts = append(testPosts, createdPost)
+ 	}
  
 -	t.Run("should return bad request when license is not Enterprise", func(t *testing.T) {
 -		// Remove license temporarily
@@ -22,7 +28,11 @@ index 9e171dfb..e3894a7b 100644
 -			th.App.Srv().SetLicense(license)
 -		}()
  
-@@ -342,15 +333,12 @@ func TestGetPostsForReporting(t *testing.T) {
+ 		th.LoginSystemAdmin(t)
+ 
+@@ -340,19 +331,16 @@ func TestGetPostsForReporting(t *testing.T) {
+ 			"per_page":   10,
+ 		}
  
 -		resp, _ := doPostJSON(t, th.SystemAdminClient, "/api/v4/reports/posts", requestBody)
 -		require.Equal(t, http.StatusBadRequest, resp.StatusCode)
@@ -46,7 +56,11 @@ index 9e171dfb..e3894a7b 100644
 +	t.Run("should return posts with a Professional license", func(t *testing.T) {
 +		th.App.Srv().SetLicense(model.NewTestLicenseSKU(model.LicenseShortSkuProfessional))
  
-@@ -364,4 +352,8 @@ func TestGetPostsForReporting(t *testing.T) {
+ 		th.LoginSystemAdmin(t)
+ 
+@@ -362,8 +350,12 @@ func TestGetPostsForReporting(t *testing.T) {
+ 			"per_page":   10,
+ 		}
  
 -		resp, _ := doPostJSON(t, th.SystemAdminClient, "/api/v4/reports/posts", requestBody)
 -		require.Equal(t, http.StatusBadRequest, resp.StatusCode)
@@ -57,14 +71,20 @@ index 9e171dfb..e3894a7b 100644
 +		require.NoError(t, json.Unmarshal(body, &result))
 +		require.GreaterOrEqual(t, len(result.Posts), 10)
  	})
+ 
+ 	t.Run("should return forbidden error when user lacks permission", func(t *testing.T) {
 diff --git a/server/channels/app/report.go b/server/channels/app/report.go
-index 23cfd7af..2b18a193 100644
+index b68d1a51..0c5b7dee 100644
 --- a/server/channels/app/report.go
 +++ b/server/channels/app/report.go
-@@ -315,6 +315,2 @@ func getTranslatedDateRange(dateRange string) string {
+@@ -309,10 +309,6 @@ func getTranslatedDateRange(dateRange string) string {
+ }
+ 
  func (a *App) GetPostsForReporting(rctx request.CTX, queryParams model.ReportPostQueryParams, includeMetadata bool) (*model.ReportPostListResponse, *model.AppError) {
 -	if !model.MinimumEnterpriseLicense(a.Srv().License()) {
 -		return nil, model.NewAppError("GetPostsForReporting", "app.post.get_posts_for_reporting.license_error", nil, "", http.StatusBadRequest)
 -	}
 -
  	response, err := a.Srv().Store().Post().GetPostsForReporting(rctx, queryParams)
+ 	if err != nil {
+ 		var invErr *store.ErrInvalidInput
