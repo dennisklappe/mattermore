@@ -308,3 +308,67 @@ index 9e90d51b..11674301 100644
          const reacceptanceTime = parseInt(config.CustomTermsOfServiceReAcceptancePeriod!, 10) * 1000 * 60 * 60 * 24;
          const timeElapsed = new Date().getTime() - acceptedAt;
          return Boolean(user && featureEnabled && (config.CustomTermsOfServiceId !== acceptedTermsId || timeElapsed > reacceptanceTime));
+diff --git a/webapp/channels/src/components/admin_console/custom_terms_of_service_settings/custom_terms_of_service_settings.test.tsx b/webapp/channels/src/components/admin_console/custom_terms_of_service_settings/custom_terms_of_service_settings.test.tsx
+index 6805345a..1f1d790c 100644
+--- a/webapp/channels/src/components/admin_console/custom_terms_of_service_settings/custom_terms_of_service_settings.test.tsx
++++ b/webapp/channels/src/components/admin_console/custom_terms_of_service_settings/custom_terms_of_service_settings.test.tsx
+@@ -40,6 +40,28 @@ describe('components/admin_console/CustomTermsOfServiceSettings', () => {
+         return view;
+     }
+ 
++    test('an unlicensed admin can enable custom terms of service', async () => {
++        const props = getBaseProps();
++        props.license = {IsLicensed: 'false', CustomTermsOfService: 'false'};
++        props.config.SupportSettings!.CustomTermsOfServiceEnabled = false;
++        await renderLoaded(props);
++
++        const enable = screen.getByTestId('SupportSettings.CustomTermsOfServiceEnabledtrue');
++        await userEvent.setup().click(enable);
++        expect(enable).toBeChecked();
++        expect(screen.getByTestId('SupportSettings.CustomTermsOfServiceReAcceptancePeriodnumber')).toBeEnabled();
++    });
++
++    test.each([
++        {isDisabled: true},
++        {environmentConfig: {SupportSettings: {CustomTermsOfServiceEnabled: true}}},
++    ])('preserves disabled controls when provided %j', async (constraint) => {
++        await renderLoaded({...getBaseProps(), ...constraint});
++
++        expect(screen.getByTestId('SupportSettings.CustomTermsOfServiceEnabledtrue')).toBeDisabled();
++        expect(screen.getByTestId('SupportSettings.CustomTermsOfServiceEnabledfalse')).toBeDisabled();
++    });
++
+     test('should match snapshot', async () => {
+         const props = getBaseProps();
+         const {container} = await renderLoaded(props);
+diff --git a/webapp/channels/src/components/admin_console/custom_terms_of_service_settings/custom_terms_of_service_settings.tsx b/webapp/channels/src/components/admin_console/custom_terms_of_service_settings/custom_terms_of_service_settings.tsx
+index 894eac89..85f1c3de 100644
+--- a/webapp/channels/src/components/admin_console/custom_terms_of_service_settings/custom_terms_of_service_settings.tsx
++++ b/webapp/channels/src/components/admin_console/custom_terms_of_service_settings/custom_terms_of_service_settings.tsx
+@@ -5,7 +5,7 @@ import React, {type JSX} from 'react';
+ import {FormattedMessage, defineMessages} from 'react-intl';
+ import {Link} from 'react-router-dom';
+ 
+-import type {AdminConfig, ClientLicense} from '@mattermost/types/config';
++import type {AdminConfig} from '@mattermost/types/config';
+ import type {TermsOfService} from '@mattermost/types/terms_of_service';
+ 
+ import type {ActionResult} from 'mattermost-redux/types/actions';
+@@ -25,7 +25,7 @@ type Props = BaseProps & {
+         createTermsOfService: (text: string) => Promise<ActionResult<TermsOfService>>;
+     };
+     config: AdminConfig;
+-    license: ClientLicense;
++
+     setNavigationBlocked: () => void;
+ 
+     /*
+@@ -212,7 +212,7 @@ export default class CustomTermsOfServiceSettings extends OLDAdminSettings<Props
+                     value={Boolean(this.state.termsEnabled)}
+                     onChange={this.handleTermsEnabledChange}
+                     setByEnv={this.isSetByEnv('SupportSettings.CustomTermsOfServiceEnabled')}
+-                    disabled={this.props.isDisabled || !(this.props.license.IsLicensed && this.props.license.CustomTermsOfService === 'true')}
++                    disabled={this.props.isDisabled}
+                 />
+                 <TextSetting
+                     key={'customTermsOfServiceText'}
