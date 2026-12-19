@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: pin
-        run: grep -E '^[A-Z_]+=' upstream.env >> "$GITHUB_OUTPUT"
+        run: grep -E '^[A-Z_][A-Z_0-9]*=' upstream.env >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - uses: actions/setup-go@v5
