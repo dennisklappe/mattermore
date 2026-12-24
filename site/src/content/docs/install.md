@@ -69,7 +69,7 @@ Two bundles are published, one per Calls line. Install one, not both.
 | Bundle | Calls line | Needs a LiveKit server |
 | --- | --- | --- |
 | `mattermore-calls-1002.0.18.tar.gz` | 2.x | Yes, see [self-host](/selfhost) |
-| `mattermore-calls-1000.12.7.tar.gz` | 1.x | No |
+| `mattermore-calls-1000.12.8.tar.gz` | 1.x | No |
 
 Calls 2 does the media work in LiveKit, a separate service with its own TLS name
 and open media ports. Calls 1 carries its own media stack, needs no extra
@@ -81,7 +81,7 @@ Download the bundle you want from
 against the published checksum:
 
 ```bash
-sha256sum -c mattermore-calls-1000.12.7.tar.gz.sha256
+sha256sum -c mattermore-calls-1000.12.8.tar.gz.sha256
 ```
 
 Then in Mattermost:
