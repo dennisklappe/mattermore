@@ -114,7 +114,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Each Calls line carries its own Go requirement: 1.12.7 declares
+          # Each Calls line carries its own Go requirement: 1.12.8 declares
           # go 1.26.10 and does not compile on 1.27, while 2.0.18 needs 1.27.
           - series: v2
             go: '1.27'
